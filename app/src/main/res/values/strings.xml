@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Karoo Cockpit</string>
+    <string name="extension_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_desc">Fullscreen cockpit for free rides and structured native workouts</string>
+</resources>

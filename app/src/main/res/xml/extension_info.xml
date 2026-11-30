@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ExtensionInfo
+    id="karoo-cockpit"
+    displayName="@string/extension_name"
+    icon="@drawable/ic_cockpit_logo"
+    scansDevices="false"
+    mapLayer="false"
+    fitFile="false">
+
+    <DataType
+        typeId="cockpit-main"
+        displayName="@string/datatype_cockpit_name"
+        description="@string/datatype_cockpit_desc"
+        graphical="true"
+        icon="@drawable/ic_cockpit_logo" />
+
+</ExtensionInfo>
