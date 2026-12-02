@@ -123,24 +123,24 @@ object CockpitRenderer {
         val p = if (isNightMode) DARK_PALETTE else LIGHT_PALETTE
         canvas.drawColor(p.bg)
 
-        val padX = w * 0.032f
-        val topSafeY = h * 0.022f
+        val padX = w * 0.020f
+        val topSafeY = h * 0.014f
 
         val dialTopY: Float
         val dialBottomY: Float
         if (snapshot.mode == CockpitMode.WORKOUT) {
-            val headerBottomY = topSafeY + h * 0.105f
+            val headerBottomY = topSafeY + h * 0.112f
             drawWorkoutHeader(
                 canvas = canvas,
                 bounds = RectF(padX, topSafeY, w - padX, headerBottomY),
                 snapshot = snapshot,
                 p = p,
             )
-            dialTopY = headerBottomY + h * 0.012f
-            dialBottomY = h * 0.565f
+            dialTopY = headerBottomY + h * 0.008f
+            dialBottomY = h * 0.468f
         } else {
-            dialTopY = topSafeY + h * 0.01f
-            dialBottomY = h * 0.555f
+            dialTopY = topSafeY + h * 0.015f
+            dialBottomY = h * 0.372f
         }
 
         drawDialSection(
@@ -151,8 +151,8 @@ object CockpitRenderer {
             compact = false,
         )
 
-        val gridTop = dialBottomY + h * 0.016f
-        val gridBottom = h - h * 0.018f
+        val gridTop = dialBottomY + h * 0.014f
+        val gridBottom = h - h * 0.012f
         drawTileGrid(
             canvas = canvas,
             bounds = RectF(padX, gridTop, w - padX, gridBottom),
@@ -178,19 +178,19 @@ object CockpitRenderer {
         val p = if (isNightMode) DARK_PALETTE else LIGHT_PALETTE
         canvas.drawColor(p.bg)
 
-        val padX = w * 0.03f
-        val padY = h * 0.03f
+        val padX = w * 0.020f
+        val padY = h * 0.022f
 
         val dialTop: Float
         if (snapshot.mode == CockpitMode.WORKOUT) {
-            val headerBottom = padY + h * 0.17f
+            val headerBottom = padY + h * 0.18f
             drawWorkoutHeader(canvas, RectF(padX, padY, w - padX, headerBottom), snapshot, p)
-            dialTop = headerBottom + h * 0.02f
+            dialTop = headerBottom + h * 0.018f
         } else {
             dialTop = padY
         }
 
-        val dialBottom = h * 0.64f
+        val dialBottom = h * 0.61f
         drawDialSection(
             canvas = canvas,
             bounds = RectF(padX, dialTop, w - padX, dialBottom),
@@ -201,7 +201,7 @@ object CockpitRenderer {
 
         drawTileGrid(
             canvas = canvas,
-            bounds = RectF(padX, dialBottom + h * 0.025f, w - padX, h - padY),
+            bounds = RectF(padX, dialBottom + h * 0.020f, w - padX, h - padY),
             tiles = snapshot.tiles.take(3),
             columns = 3,
             rows = 1,
@@ -307,9 +307,9 @@ object CockpitRenderer {
             "WORKOUT"
         }
         val stepPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = boldSans
-            textSize = (h * 0.34f).coerceIn(14f, 24f)
-            color = p.textSecondary
+            typeface = condensedBold
+            textSize = (h * 0.42f).coerceIn(18f, 34f)
+            color = p.textPrimary
         }
 
         val countdownText = when {
@@ -319,15 +319,26 @@ object CockpitRenderer {
         }
         val countdownPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = boldSans
-            textSize = (h * 0.44f).coerceIn(18f, 30f)
+            textSize = (h * (if (snapshot.isOpenStep) 0.38f else 0.56f)).coerceIn(20f, 46f)
             color = if (snapshot.isOpenStep) p.accentBlue else p.textPrimary
         }
+        val maxCountdownW = w * 0.42f
+        while (countdownPaint.textSize > 18f && countdownPaint.measureText(countdownText) > maxCountdownW) {
+            countdownPaint.textSize -= 1.5f
+        }
 
-        val baselineY = bounds.top + h * 0.50f
-        canvas.drawText(stepText, bounds.left, baselineY, stepPaint)
+        val barH = (h * 0.14f).coerceIn(7f, 11f)
+        val barTop = bounds.bottom - barH
+        val textAreaCenterY = (bounds.top + barTop) * 0.5f
+
+        val countdownW = countdownPaint.measureText(countdownText)
+        val countdownBaseY = textAreaCenterY - (countdownPaint.descent() + countdownPaint.ascent()) * 0.5f
+        val stepBaseY = textAreaCenterY - (stepPaint.descent() + stepPaint.ascent()) * 0.5f
+
+        canvas.drawText(stepText, bounds.left, stepBaseY, stepPaint)
 
         // Optional difficulty / repeat pill beside STEP X / N
-        var badgeX = bounds.left + stepPaint.measureText(stepText) + w * 0.025f
+        var badgeX = bounds.left + stepPaint.measureText(stepText) + w * 0.024f
         val badges = buildList {
             if (kotlin.math.abs(snapshot.workoutDifficultyMultiplier - 1.0) >= 0.005) {
                 add("${(snapshot.workoutDifficultyMultiplier * 100.0).roundToInt()}%")
@@ -336,29 +347,35 @@ object CockpitRenderer {
                 add("${snapshot.setRepeatCurrent}/${snapshot.setRepeatTotal}")
             }
         }
-        val countdownW = countdownPaint.measureText(countdownText)
-        val badgeLimitX = bounds.right - countdownW - w * 0.03f
+        val badgeLimitX = bounds.right - countdownW - w * 0.025f
         badges.forEach { badge ->
-            val bSize = stepPaint.textSize * 0.72f
+            val bSize = (stepPaint.textSize * 0.68f).coerceIn(13f, 22f)
             val bPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = boldSans
                 textSize = bSize
                 color = p.textPrimary
             }
-            val bw = bPaint.measureText(badge) + bSize * 1.1f
+            val padH = bSize * 0.62f
+            val bw = bPaint.measureText(badge) + padH * 2f
+            val pillH = bSize * 1.48f
             if (badgeX + bw <= badgeLimitX) {
-                val rect = RectF(badgeX, baselineY - bSize * 1.18f, badgeX + bw, baselineY + bSize * 0.25f)
+                val rect = RectF(
+                    badgeX,
+                    textAreaCenterY - pillH * 0.5f,
+                    badgeX + bw,
+                    textAreaCenterY + pillH * 0.5f,
+                )
                 val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.progressTrack }
-                canvas.drawRoundRect(rect, rect.height() * 0.45f, rect.height() * 0.45f, bgPaint)
-                canvas.drawText(badge, badgeX + bSize * 0.55f, baselineY - bSize * 0.1f, bPaint)
+                canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, bgPaint)
+                val bBase = textAreaCenterY - (bPaint.descent() + bPaint.ascent()) * 0.5f
+                canvas.drawText(badge, badgeX + padH, bBase, bPaint)
                 badgeX += bw + w * 0.015f
             }
         }
 
-        canvas.drawText(countdownText, bounds.right - countdownW, baselineY, countdownPaint)
+        canvas.drawText(countdownText, bounds.right - countdownW, countdownBaseY, countdownPaint)
 
         // Progress bar (solid for timed steps, dotted for open Until LAP steps, hidden if unknown)
-        val barTop = bounds.bottom - (h * 0.18f).coerceIn(6f, 10f)
         val barBottom = bounds.bottom
         val barRect = RectF(bounds.left, barTop, bounds.right, barBottom)
 
@@ -401,25 +418,16 @@ object CockpitRenderer {
         val isPaused = snapshot.rideState == RideRecordingState.PAUSED ||
             snapshot.workoutState == WorkoutPlayState.LOADED_OR_PAUSED
 
-        // Top metric label ("3S POWER" / "HEART RATE")
-        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = boldSans
-            textSize = (h * (if (compact) 0.09f else 0.068f)).coerceIn(12f, 20f)
-            color = p.textSecondary
-            letterSpacing = 0.05f
-        }
-        val labelY = bounds.top + labelPaint.textSize
-        val labelW = labelPaint.measureText(snapshot.dialLabel)
-        canvas.drawText(snapshot.dialLabel, bounds.centerX() - labelW * 0.5f, labelY, labelPaint)
-
-        // Semicircular arc geometry
-        val arcTopPad = labelY + h * 0.03f
-        val arcBottomY = bounds.top + h * (if (compact) 0.72f else 0.69f)
-        val maxRadiusByH = (arcBottomY - arcTopPad).coerceAtLeast(32f)
-        val maxRadiusByW = w * (if (compact) 0.43f else 0.45f)
+        // Semicircular arc geometry compacted so label, target pill, and giant reading all live inside the arch
+        val needleHeadroom = (h * 0.055f).coerceIn(6f, 14f)
+        val arcTopPad = bounds.top + needleHeadroom
+        val arcBottomY = bounds.bottom - h * 0.035f
+        val maxRadiusByH = (arcBottomY - arcTopPad).coerceAtLeast(36f)
+        val maxRadiusByW = w * (if (compact) 0.45f else 0.475f)
         val outerRadius = min(maxRadiusByW, maxRadiusByH)
-        val strokeW = (outerRadius * 0.195f).coerceIn(12f, 34f)
+        val strokeW = (outerRadius * 0.185f).coerceIn(12f, 34f)
         val midRadius = outerRadius - strokeW * 0.5f
+        val innerRadius = (outerRadius - strokeW).coerceAtLeast(24f)
         val cx = bounds.centerX()
         val cy = arcBottomY
 
@@ -451,92 +459,129 @@ object CockpitRenderer {
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
-                innerRadius = midRadius - strokeW * 0.64f,
-                outerRadius = midRadius + strokeW * 0.72f,
+                innerRadius = midRadius - strokeW * 0.62f,
+                outerRadius = midRadius + strokeW * 0.70f,
                 angleDeg = angleDeg,
                 isPaused = isPaused,
                 p = p,
             )
         }
 
-        // Giant live reading centered inside/below arch
-        val valueSize = (h * (if (compact) 0.31f else 0.275f)).coerceIn(34f, 96f)
-        val unitSize = valueSize * 0.39f
+        // 1. Metric label centered inside the upper arch ("3S POWER" / "HEART RATE")
+        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldSans
+            textSize = (innerRadius * (if (compact) 0.165f else 0.145f)).coerceIn(11f, 22f)
+            color = p.textPrimary
+            letterSpacing = 0.04f
+        }
+        val labelTopY = cy - innerRadius * 0.86f
+        val labelBaselineY = labelTopY - labelPaint.ascent()
+        val labelW = labelPaint.measureText(snapshot.dialLabel)
+        canvas.drawText(snapshot.dialLabel, cx - labelW * 0.5f, labelBaselineY, labelPaint)
+
+        // 2. Compact colored target/status pill right below label inside the arch
+        val pillInfo = resolveDialPillInfo(snapshot, isPaused, p)
+        val pillTopY = labelBaselineY + innerRadius * 0.06f
+        var contentTopForValue = pillTopY
+        if (pillInfo != null) {
+            val pillH = (innerRadius * (if (compact) 0.25f else 0.23f)).coerceIn(20f, 36f)
+            val pillBottomY = pillTopY + pillH
+            val maxPillW = innerRadius * 1.32f
+            drawCenterStatusPill(
+                canvas = canvas,
+                cx = cx,
+                topY = pillTopY,
+                bottomY = pillBottomY,
+                text = pillInfo.text,
+                bgColor = pillInfo.bgColor,
+                useDarkText = pillInfo.useDarkText,
+                maxWidth = maxPillW,
+            )
+            contentTopForValue = pillBottomY + innerRadius * 0.055f
+        }
+
+        // 3. Giant live reading tucked cleanly at the base of the arch
+        val valueBaselineY = cy + innerRadius * 0.03f
+        val availValueH = (valueBaselineY - contentTopForValue).coerceAtLeast(24f)
+        // Digit cap height is ~0.72 * textSize; fit both vertical clearance and inner arch width
+        val maxValSizeByH = availValueH / 0.74f
+        var valueSize = min(maxValSizeByH, innerRadius * (if (compact) 0.68f else 0.72f)).coerceIn(32f, 114f)
+
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = boldSans
-            textSize = valueSize
             color = if (snapshot.isPrimarySensorAvailable) p.textPrimary else p.textMuted
             if (isPaused) alpha = 195
         }
         val unitPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = boldSans
-            textSize = unitSize
             color = p.textSecondary
             if (isPaused) alpha = 195
         }
 
-        val unitStr = " ${snapshot.dialUnitText}"
-        val numW = valuePaint.measureText(snapshot.dialValueText)
-        val unitW = unitPaint.measureText(unitStr)
-        val valueBaselineY = cy + h * (if (compact) 0.02f else 0.03f)
-        val startX = cx - (numW + unitW) * 0.5f
-        canvas.drawText(snapshot.dialValueText, startX, valueBaselineY, valuePaint)
-        canvas.drawText(unitStr, startX + numW, valueBaselineY, unitPaint)
-
-        // Target / sensor-unavailable line + status pill
-        val infoTopY = valueBaselineY + h * 0.04f
-        val rowBottomY = bounds.bottom
-        val infoH = (rowBottomY - infoTopY).coerceAtLeast(18f)
-
-        val targetLine = when {
-            !snapshot.isPrimarySensorAvailable && snapshot.mode == CockpitMode.WORKOUT -> {
-                val base = snapshot.targetRangeText
-                val err = snapshot.sensorUnavailableLabel ?: "Sensor unavailable"
-                if (base != null) "$base · $err" else err
-            }
-            snapshot.mode == CockpitMode.WORKOUT && snapshot.targetKind == TargetKind.NONE -> {
-                "Open step"
-            }
-            else -> snapshot.targetRangeText
+        val unitStr = snapshot.dialUnitText
+        val maxTotalW = innerRadius * 1.72f
+        while (valueSize > 26f) {
+            valuePaint.textSize = valueSize
+            unitPaint.textSize = valueSize * 0.42f
+            val gap = valueSize * 0.06f
+            val totalW = valuePaint.measureText(snapshot.dialValueText) + gap + unitPaint.measureText(unitStr)
+            if (totalW <= maxTotalW) break
+            valueSize -= 2f
         }
 
-        if (!targetLine.isNullOrBlank()) {
-            val targetPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = boldSans
-                textSize = (infoH * (if (snapshot.statusPillText != null) 0.36f else 0.50f)).coerceIn(13f, 26f)
-                color = if (!snapshot.isPrimarySensorAvailable && snapshot.mode == CockpitMode.WORKOUT) {
-                    p.alertText
-                } else {
-                    p.textPrimary
-                }
-            }
-            val clipped = TextUtils.ellipsize(targetLine, targetPaint, w * 0.94f, TextUtils.TruncateAt.END).toString()
-            val tw = targetPaint.measureText(clipped)
-            val ty = infoTopY + targetPaint.textSize * 0.92f
-            canvas.drawText(clipped, cx - tw * 0.5f, ty, targetPaint)
+        val numW = valuePaint.measureText(snapshot.dialValueText)
+        val unitW = unitPaint.measureText(unitStr)
+        val unitGap = valueSize * 0.06f
+        val startX = cx - (numW + unitGap + unitW) * 0.5f
+        canvas.drawText(snapshot.dialValueText, startX, valueBaselineY, valuePaint)
+        canvas.drawText(unitStr, startX + numW + unitGap, valueBaselineY, unitPaint)
+    }
 
-            if (!snapshot.statusPillText.isNullOrBlank() && !compact) {
-                drawCenterStatusPill(
-                    canvas = canvas,
-                    cx = cx,
-                    topY = ty + infoH * 0.10f,
-                    bottomY = rowBottomY,
-                    text = snapshot.statusPillText,
+    private data class DialPillInfo(
+        val text: String,
+        val bgColor: Int,
+        val useDarkText: Boolean,
+    )
+
+    private fun resolveDialPillInfo(
+        snapshot: CockpitSnapshot,
+        isPaused: Boolean,
+        p: Palette,
+    ): DialPillInfo? {
+        if (snapshot.mode == CockpitMode.WORKOUT) {
+            if (!snapshot.isPrimarySensorAvailable) {
+                val err = snapshot.sensorUnavailableLabel ?: "NO SENSOR"
+                return DialPillInfo(err.uppercase(), p.alertText, useDarkText = false)
+            }
+            if (isPaused) {
+                val label = snapshot.statusPillText ?: "PAUSED"
+                return DialPillInfo(label, p.progressTrack, useDarkText = !p.isNight)
+            }
+            if (snapshot.targetKind == TargetKind.NONE) {
+                return DialPillInfo("OPEN STEP", p.progressTrack, useDarkText = !p.isNight)
+            }
+            val rawRange = snapshot.targetRangeText
+            if (!rawRange.isNullOrBlank()) {
+                val compactRange = rawRange
+                    .replace(" W", "")
+                    .replace(" bpm", "")
+                    .trim()
+                return DialPillInfo(
+                    text = compactRange,
                     bgColor = snapshot.statusPillBgColor ?: p.progressTrack,
                     useDarkText = snapshot.statusPillUseDarkText,
                 )
             }
-        } else if (!snapshot.statusPillText.isNullOrBlank()) {
-            drawCenterStatusPill(
-                canvas = canvas,
-                cx = cx,
-                topY = infoTopY + infoH * 0.12f,
-                bottomY = (infoTopY + infoH * 0.85f).coerceAtMost(rowBottomY),
-                text = snapshot.statusPillText,
+        }
+        val statusText = snapshot.statusPillText
+        if (!statusText.isNullOrBlank()) {
+            return DialPillInfo(
+                text = statusText,
                 bgColor = snapshot.statusPillBgColor ?: p.progressTrack,
                 useDarkText = snapshot.statusPillUseDarkText,
             )
         }
+        return null
     }
 
     private fun drawNormalPowerZoneArc(
@@ -654,22 +699,32 @@ object CockpitRenderer {
         text: String,
         bgColor: Int,
         useDarkText: Boolean,
+        maxWidth: Float = Float.MAX_VALUE,
     ) {
         val pillH = (bottomY - topY).coerceIn(18f, 38f)
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = boldSans
-            textSize = (pillH * 0.54f).coerceIn(11f, 18f)
+            textSize = (pillH * 0.64f).coerceIn(12f, 24f)
             color = if (useDarkText) 0xFF0A0B0D.toInt() else 0xFFFFFFFF.toInt()
         }
-        val padH = textPaint.textSize * 0.95f
-        val tw = textPaint.measureText(text)
-        val pw = tw + padH * 2f
+        var padH = textPaint.textSize * 0.85f
+        while (textPaint.textSize > 11f && textPaint.measureText(text) + padH * 2f > maxWidth) {
+            textPaint.textSize -= 1f
+            padH = textPaint.textSize * 0.75f
+        }
+        val clipped = if (maxWidth.isFinite()) {
+            TextUtils.ellipsize(text, textPaint, (maxWidth - padH * 2f).coerceAtLeast(24f), TextUtils.TruncateAt.END).toString()
+        } else {
+            text
+        }
+        val tw = textPaint.measureText(clipped)
+        val pw = (tw + padH * 2f).coerceAtMost(maxWidth)
         val rect = RectF(cx - pw * 0.5f, topY, cx + pw * 0.5f, topY + pillH)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
-        val r = pillH * 0.34f
+        val r = pillH * 0.5f
         canvas.drawRoundRect(rect, r, r, bgPaint)
-        val baseline = rect.centerY() + textPaint.textSize * 0.36f
-        canvas.drawText(text, cx - tw * 0.5f, baseline, textPaint)
+        val baseline = rect.centerY() - (textPaint.descent() + textPaint.ascent()) * 0.5f
+        canvas.drawText(clipped, cx - tw * 0.5f, baseline, textPaint)
     }
 
     private fun drawTileGrid(
@@ -681,8 +736,8 @@ object CockpitRenderer {
         p: Palette,
     ) {
         if (tiles.isEmpty() || columns <= 0 || rows <= 0) return
-        val gapX = bounds.width() * 0.022f
-        val gapY = bounds.height() * 0.04f
+        val gapX = bounds.width() * 0.016f
+        val gapY = bounds.height() * 0.022f
         val tileW = (bounds.width() - gapX * (columns - 1)) / columns.toFloat()
         val tileH = (bounds.height() - gapY * (rows - 1)) / rows.toFloat()
 
@@ -723,9 +778,9 @@ object CockpitRenderer {
 
         val hasColoredBg = tile.bgColor != null
         val titleColor = when {
-            hasColoredBg && tile.useDarkContent -> 0xFF0F172A.toInt()
+            hasColoredBg && tile.useDarkContent -> 0xFF0A0B0D.toInt()
             hasColoredBg -> 0xFFFFFFFF.toInt()
-            else -> p.textSecondary
+            else -> p.textPrimary
         }
         val valueColor = when {
             hasColoredBg && tile.useDarkContent -> 0xFF0A0B0D.toInt()
@@ -733,53 +788,36 @@ object CockpitRenderer {
             tile.isMutedValue -> p.textMuted
             else -> p.textPrimary
         }
-        val subtitleColor = when {
-            hasColoredBg && tile.useDarkContent -> 0xFF111827.toInt()
-            hasColoredBg -> 0xFFF3F4F6.toInt()
-            else -> p.textSecondary
-        }
 
         val cx = rect.centerX()
-        val padX = w * 0.055f
+        val padX = w * 0.045f
         val maxContentW = w - padX * 2f
 
-        // Centered bold tile header with icon (modeled after GfCompanionRenderer.drawMetricColumn)
+        // Large high-contrast tile header with icon
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = boldSans
-            textSize = (h * 0.17f).coerceIn(13f, 19f)
+            typeface = condensedBold
+            textSize = (h * 0.195f).coerceIn(14f, 25f)
             color = titleColor
             textAlign = Paint.Align.LEFT
         }
-        val iconColor = if (hasColoredBg) {
-            titleColor
-        } else {
-            when (tile.icon) {
-                TileIcon.HEART -> p.iconHr
-                TileIcon.PEDALS -> p.iconCad
-                TileIcon.LIGHTNING -> p.iconPower
-                TileIcon.SPEED -> p.iconSpeed
-                TileIcon.CLOCK -> p.iconClock
-                TileIcon.WORKOUT -> p.iconWorkout
-                TileIcon.NONE -> titleColor
-            }
-        }
+        val iconColor = titleColor
         val hasIcon = tile.icon != TileIcon.NONE
-        var iconSize = if (hasIcon) titlePaint.textSize * 1.05f else 0f
-        var iconGap = if (hasIcon) (iconSize * 0.26f).coerceIn(3f, 6f) else 0f
+        var iconSize = if (hasIcon) titlePaint.textSize * 1.12f else 0f
+        var iconGap = if (hasIcon) (iconSize * 0.24f).coerceIn(3f, 6f) else 0f
         val rawTitleW = titlePaint.measureText(tile.title)
         val neededHeaderW = iconSize + iconGap + rawTitleW
         if (neededHeaderW > maxContentW && neededHeaderW > 0f) {
-            val shrink = (maxContentW / neededHeaderW).coerceIn(0.72f, 1.0f)
-            titlePaint.textSize = (titlePaint.textSize * shrink).coerceAtLeast(11.5f)
-            iconSize = if (hasIcon) titlePaint.textSize * 1.05f else 0f
-            iconGap = if (hasIcon) (iconSize * 0.24f).coerceIn(2.5f, 5f) else 0f
+            val shrink = (maxContentW / neededHeaderW).coerceIn(0.68f, 1.0f)
+            titlePaint.textSize = (titlePaint.textSize * shrink).coerceAtLeast(12f)
+            iconSize = if (hasIcon) titlePaint.textSize * 1.12f else 0f
+            iconGap = if (hasIcon) (iconSize * 0.22f).coerceIn(2.5f, 5f) else 0f
         }
         val availLabelW = (maxContentW - iconSize - iconGap).coerceAtLeast(24f)
         val clippedTitle = TextUtils.ellipsize(tile.title, titlePaint, availLabelW, TextUtils.TruncateAt.END).toString()
         val finalTitleW = titlePaint.measureText(clippedTitle)
         val totalHeaderW = iconSize + iconGap + finalTitleW
         val headerStartX = cx - totalHeaderW * 0.5f
-        val titleCenterY = rect.top + h * 0.21f
+        val titleCenterY = rect.top + h * 0.19f
         if (hasIcon) {
             drawTileIcon(
                 canvas = canvas,
@@ -793,15 +831,8 @@ object CockpitRenderer {
         val titleBase = titleCenterY - (titlePaint.descent() + titlePaint.ascent()) * 0.5f
         canvas.drawText(clippedTitle, headerStartX + iconSize + iconGap, titleBase, titlePaint)
 
-        // Effective bottom caption: prefer explicit subtitle (e.g. Z3, IN RANGE), else unit (e.g. km/h on SPEED)
-        val caption = when {
-            tile.subtitleText.isNotBlank() -> tile.subtitleText
-            tile.unitText.isNotBlank() -> tile.unitText
-            else -> ""
-        }
-
-        // Giant Karoo-style condensed bold centered number (unitless for max legibility)
-        var valueSize = (h * 0.44f).coerceIn(22f, 54f)
+        // Giant centered number filling the lower card area (no units, no zone/IN RANGE caption)
+        var valueSize = (h * 0.56f).coerceIn(26f, 92f)
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = condensedBold
             color = valueColor
@@ -812,31 +843,9 @@ object CockpitRenderer {
             if (valuePaint.measureText(tile.valueText) <= maxContentW) break
             valueSize -= 1.5f
         }
-        val valCenterY = if (caption.isNotEmpty()) {
-            rect.top + h * 0.58f
-        } else {
-            rect.top + h * 0.62f
-        }
+        val valCenterY = rect.top + h * 0.62f
         val valBase = valCenterY - (valuePaint.descent() + valuePaint.ascent()) * 0.5f
         canvas.drawText(tile.valueText, cx, valBase, valuePaint)
-
-        // Centered bold bottom caption
-        if (caption.isNotEmpty()) {
-            val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = boldSans
-                textSize = (h * 0.155f).coerceIn(11.5f, 17f)
-                color = subtitleColor
-                textAlign = Paint.Align.CENTER
-            }
-            val subCenterY = rect.bottom - h * 0.13f
-            val subBase = subCenterY - (subPaint.descent() + subPaint.ascent()) * 0.5f
-            canvas.drawText(
-                TextUtils.ellipsize(caption, subPaint, maxContentW, TextUtils.TruncateAt.END).toString(),
-                cx,
-                subBase,
-                subPaint,
-            )
-        }
     }
 
     private fun drawTileIcon(

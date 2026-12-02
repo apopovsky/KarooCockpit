@@ -1,10 +1,23 @@
-# Karoo Cockpit
+<p align="center">
+  <img src="assets/cockpit-icon.png" alt="Karoo Cockpit Icon" width="96" />
+</p>
 
-**Fullscreen graphical cockpit for Hammerhead Karoo 3 — built for both free rides and native structured workouts.**
+<h1 align="center">Karoo Cockpit</h1>
 
-Replace your main ride and workout page with a single 100% fullscreen data field (`cockpit-main`) while keeping the **native Karoo OS workout player** and drawer intact for every workout source (TrainerRoad, Intervals.icu, TrainingPeaks, or the Karoo library) — no external accounts or file imports required.
+<p align="center">
+  <strong>Fullscreen graphical cockpit for Hammerhead Karoo 3 — built for both free rides and native structured workouts.</strong><br/>
+  Replace your main ride and workout page with a single 100% fullscreen data field (<code>cockpit-main</code>) while keeping the <strong>native Karoo OS workout player</strong> and drawer intact for every workout source (TrainerRoad, Intervals.icu, TrainingPeaks, or the Karoo library).
+</p>
 
-> **Note:** On-device Karoo 3 screenshots will be added to `assets/` and `app/manifest.json` once captured from hardware. Design wireframes are available in [`docs/`](docs/).
+<p align="center">
+  <img src="assets/screenshot-workout-dark.png" alt="Power Workout - Dark Mode" width="205" />
+  &nbsp;&nbsp;
+  <img src="assets/screenshot-workout-light.png" alt="Power Workout - Light Mode" width="205" />
+  &nbsp;&nbsp;
+  <img src="assets/screenshot-normal-dark.png" alt="Free Ride - 7-Zone Power Dial" width="205" />
+  &nbsp;&nbsp;
+  <img src="assets/screenshot-hr-workout.png" alt="Heart Rate Workout Mode" width="205" />
+</p>
 
 ---
 
@@ -55,6 +68,7 @@ adb install -r app\build\outputs\apk\debug\KarooCockpit-v1.0.0-debug.apk
 KarooCockpit/
 ├── shared/                   # Pure Kotlin domain engine, zone/compliance resolvers, Canvas renderer & JVM tests
 ├── app/                      # KarooExtension service, KarooSystemService repository, DataType, Settings UI & manifest.json
+├── assets/                   # Extension icon (cockpit-icon.png) and Karoo 3 release screenshots
 ├── simulator/                # Optional local Android emulator harness (conditionally included with KarooExtensionSimulator)
 ├── docs/                     # Iteration 1 specification and interface design documents
 ├── .github/workflows/ci.yml  # CI unit tests, debug APK build, and signed GitHub Release publisher

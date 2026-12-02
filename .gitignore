@@ -6,6 +6,7 @@ build/
 **/build/
 local.properties
 keystore.properties
+.signing/
 *.apk
 *.aab
 *.jks

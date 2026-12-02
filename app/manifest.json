@@ -8,7 +8,12 @@
   "developer": "apopovsky",
   "description": "Fullscreen graphical cockpit for Hammerhead Karoo 3 built for free rides and native structured workouts.\n\n• Free Ride Mode: Large 5- or 7-zone semicircular 3s power dial backed by your Karoo UserProfile zones, paired with 6 zone-colored tiles (Lap Avg Power, 3s Cadence, Heart Rate, Lap NP, Speed, Lap Time).\n• Native Workout Mode: Automatically activates when any Karoo workout starts (TrainerRoad, Intervals.icu, TrainingPeaks, or device library). Displays step counter, interval countdown, progress bar, and a 5-segment target dial.\n• Automatic Power / HR Target Switching: Adapts the dial and supporting tiles automatically for power-based or heart-rate-based intervals, with ramp tracking, difficulty scaling, recovery zero-watt guard, and sensor-loss handling.\n• Configurable Tolerances & Themes: Customize power/HR/cadence tolerances, free-ride cadence band, and Auto/Light/Dark themes directly on the Karoo.",
   "releaseNotes": "v1.0.0 — Initial release of Karoo Cockpit:\n• Fullscreen graphical data field (cockpit-main) with adaptive fallbacks for Half, Wide, and Compact slots.\n• Free Ride mode with Karoo UserProfile 5/7-zone 3s power gauge and 6 zone-colored metric tiles.\n• Native Workout mode supporting power and HR targets, ranges, ramps, difficulty scaling, open/Until-LAP steps, and step-level averages.\n• On-device settings UI with static scenario preview and configurable tolerances and Auto/Light/Dark theme.",
-  "screenshotUrls": [],
+  "screenshotUrls": [
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.0.0/screenshot-workout-dark.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.0.0/screenshot-workout-light.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.0.0/screenshot-normal-dark.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.0.0/screenshot-hr-workout.png"
+  ],
   "tags": [
     "performance",
     "workouts"
