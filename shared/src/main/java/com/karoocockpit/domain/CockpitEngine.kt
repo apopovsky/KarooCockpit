@@ -146,6 +146,13 @@ object CockpitEngine {
             "COASTING"
         }
 
+        val hasLiveLapNp = telemetry.isLapNpAvailable && (telemetry.lapNpWatts ?: 0) > 0
+        val effectiveLapNpWatts = when {
+            hasLiveLapNp -> telemetry.lapNpWatts
+            telemetry.isLapAvgPowerAvailable && telemetry.lapAvgPowerWatts != null -> telemetry.lapAvgPowerWatts
+            else -> null
+        }
+
         val tiles = listOf(
             buildPowerZoneTile(
                 title = "LAP AVG",
@@ -162,8 +169,8 @@ object CockpitEngine {
             ),
             buildPowerZoneTile(
                 title = "LAP NP",
-                watts = telemetry.lapNpWatts,
-                isAvailable = telemetry.isLapNpAvailable,
+                watts = effectiveLapNpWatts,
+                isAvailable = effectiveLapNpWatts != null,
                 zones = zones,
             ),
             buildSpeedTile(telemetry),
@@ -302,21 +309,30 @@ object CockpitEngine {
             sixthTile = buildLapTimeTile(telemetry)
         }
 
+        val hasLiveLapNp = telemetry.isLapNpAvailable && (telemetry.lapNpWatts ?: 0) > 0
+        val effectiveLapNpWatts = when {
+            hasLiveLapNp -> telemetry.lapNpWatts
+            stepAvgPowerWatts != null -> stepAvgPowerWatts
+            else -> null
+        }
+
+        val (wktRemMain, wktRemSec) = CockpitFormatter.formatTileDurationParts(workout.workoutRemainingMs)
         val tiles = listOf(
             stepAvgTile,
             cadenceTile,
             thirdTile,
             TileVisual(
                 title = "WKT REM",
-                valueText = CockpitFormatter.formatDurationMs(workout.workoutRemainingMs),
+                valueText = wktRemMain,
+                valueSuffixText = wktRemSec,
                 bgColor = null,
                 isMutedValue = workout.workoutRemainingMs == null,
                 icon = TileIcon.WORKOUT,
             ),
             buildPowerZoneTile(
                 title = "LAP NP",
-                watts = telemetry.lapNpWatts,
-                isAvailable = telemetry.isLapNpAvailable,
+                watts = effectiveLapNpWatts,
+                isAvailable = effectiveLapNpWatts != null,
                 zones = powerZones,
             ),
             sixthTile,
@@ -648,9 +664,11 @@ object CockpitEngine {
     }
 
     private fun buildLapTimeTile(telemetry: RawTelemetryInput): TileVisual {
+        val (lapMain, lapSec) = CockpitFormatter.formatTileDurationParts(telemetry.lapElapsedMs)
         return TileVisual(
             title = "LAP TIME",
-            valueText = CockpitFormatter.formatDurationMs(telemetry.lapElapsedMs),
+            valueText = lapMain,
+            valueSuffixText = lapSec,
             isMutedValue = telemetry.lapElapsedMs == null,
             icon = TileIcon.CLOCK,
         )

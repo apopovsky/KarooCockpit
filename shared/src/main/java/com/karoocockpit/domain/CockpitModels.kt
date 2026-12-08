@@ -63,6 +63,7 @@ data class CockpitSettings(
 data class TileVisual(
     val title: String,
     val valueText: String,
+    val valueSuffixText: String = "",
     val unitText: String = "",
     val subtitleText: String = "",
     val bgColor: Int? = null,

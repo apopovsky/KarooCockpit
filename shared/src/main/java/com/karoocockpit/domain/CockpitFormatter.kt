@@ -18,6 +18,25 @@ object CockpitFormatter {
         }
     }
 
+    /**
+     * Formats duration for compact numeric tiles:
+     * - >= 1h: ("H:MM", "ss") so the renderer can draw H:MM large and ss as a smaller subscript.
+     * - < 1h: ("MM:SS", "")
+     * - null or negative: ("—", "")
+     */
+    fun formatTileDurationParts(ms: Long?): Pair<String, String> {
+        if (ms == null || ms < 0L) return "—" to ""
+        val totalSeconds = (ms / 1000.0).roundToLong().coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%d:%02d", hours, minutes) to String.format(Locale.US, "%02d", seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds) to ""
+        }
+    }
+
     fun formatSpeed(speedMps: Double?, isMetric: Boolean): Pair<String, String> {
         val unit = if (isMetric) "km/h" else "mph"
         if (speedMps == null || !speedMps.isFinite() || speedMps < 0.0) {

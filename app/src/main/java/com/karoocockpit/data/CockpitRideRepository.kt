@@ -63,18 +63,25 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     // Core ride telemetry
     @Volatile private var power3sWatts: Int? = null
     @Volatile private var power3sAvailable: Boolean = false
+    @Volatile private var power3sEverConnected: Boolean = false
     @Volatile private var power1sWatts: Int? = null
     @Volatile private var power1sAvailable: Boolean = false
+    @Volatile private var power1sEverConnected: Boolean = false
     @Volatile private var heartRateBpm: Int? = null
     @Volatile private var hrAvailable: Boolean = false
     @Volatile private var cadence3sRpm: Int? = null
-    @Volatile private var cadenceAvailable: Boolean = false
+    @Volatile private var cadence3sAvailable: Boolean = false
+    @Volatile private var cadence3sEverConnected: Boolean = false
+    @Volatile private var cadence1sRpm: Int? = null
+    @Volatile private var cadence1sAvailable: Boolean = false
+    @Volatile private var cadence1sEverConnected: Boolean = false
     @Volatile private var lapAvgPowerWatts: Int? = null
     @Volatile private var lapAvgPowerAvailable: Boolean = false
     @Volatile private var lapNpWatts: Int? = null
     @Volatile private var lapNpAvailable: Boolean = false
     @Volatile private var speedMps: Double? = null
     @Volatile private var speedAvailable: Boolean = false
+    @Volatile private var speedEverConnected: Boolean = false
     @Volatile private var lapElapsedMs: Long? = null
 
     // Native workout state
@@ -192,36 +199,140 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         }
 
         // Core ride streams
-        subscribeStream(service, DataType.Type.SMOOTHED_3S_AVERAGE_POWER) { dp ->
-            power3sAvailable = dp != null
-            power3sWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.roundToInt() }
+        subscribeStreamState(service, DataType.Type.SMOOTHED_3S_AVERAGE_POWER) { state ->
+            when (state) {
+                is StreamState.Streaming -> {
+                    power3sEverConnected = true
+                    power3sAvailable = true
+                    val raw = state.dataPoint.values[DataType.Field.POWER] ?: state.dataPoint.singleValue
+                    power3sWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                }
+                is StreamState.Idle -> {
+                    if (power3sEverConnected) {
+                        power3sAvailable = true
+                        power3sWatts = 0
+                    } else {
+                        power3sAvailable = false
+                        power3sWatts = null
+                    }
+                }
+                is StreamState.NotAvailable, is StreamState.Searching -> {
+                    power3sEverConnected = false
+                    power3sAvailable = false
+                    power3sWatts = null
+                }
+            }
         }
-        subscribeStream(service, DataType.Type.POWER) { dp ->
-            power1sAvailable = dp != null
-            power1sWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.roundToInt() }
+        subscribeStreamState(service, DataType.Type.POWER) { state ->
+            when (state) {
+                is StreamState.Streaming -> {
+                    power1sEverConnected = true
+                    power1sAvailable = true
+                    val raw = state.dataPoint.values[DataType.Field.POWER] ?: state.dataPoint.singleValue
+                    power1sWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                }
+                is StreamState.Idle -> {
+                    if (power1sEverConnected) {
+                        power1sAvailable = true
+                        power1sWatts = 0
+                    } else {
+                        power1sAvailable = false
+                        power1sWatts = null
+                    }
+                }
+                is StreamState.NotAvailable, is StreamState.Searching -> {
+                    power1sEverConnected = false
+                    power1sAvailable = false
+                    power1sWatts = null
+                }
+            }
         }
         subscribeStream(service, DataType.Type.HEART_RATE) { dp ->
             hrAvailable = dp != null
-            heartRateBpm = dp?.let { (it.values[DataType.Field.HEART_RATE] ?: it.singleValue)?.roundToInt() }
+            heartRateBpm = dp?.let { (it.values[DataType.Field.HEART_RATE] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
         }
-        subscribeStream(service, DataType.Type.SMOOTHED_3S_AVERAGE_CADENCE) { dp ->
-            cadenceAvailable = dp != null
-            cadence3sRpm = dp?.let { (it.values[DataType.Field.CADENCE] ?: it.singleValue)?.roundToInt() }
+        subscribeStreamState(service, DataType.Type.SMOOTHED_3S_AVERAGE_CADENCE) { state ->
+            when (state) {
+                is StreamState.Streaming -> {
+                    cadence3sEverConnected = true
+                    cadence3sAvailable = true
+                    val raw = state.dataPoint.values[DataType.Field.CADENCE] ?: state.dataPoint.singleValue
+                    cadence3sRpm = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                }
+                is StreamState.Idle -> {
+                    if (cadence3sEverConnected) {
+                        cadence3sAvailable = true
+                        cadence3sRpm = 0
+                    } else {
+                        cadence3sAvailable = false
+                        cadence3sRpm = null
+                    }
+                }
+                is StreamState.NotAvailable, is StreamState.Searching -> {
+                    cadence3sEverConnected = false
+                    cadence3sAvailable = false
+                    cadence3sRpm = null
+                }
+            }
+        }
+        subscribeStreamState(service, DataType.Type.CADENCE) { state ->
+            when (state) {
+                is StreamState.Streaming -> {
+                    cadence1sEverConnected = true
+                    cadence1sAvailable = true
+                    val raw = state.dataPoint.values[DataType.Field.CADENCE] ?: state.dataPoint.singleValue
+                    cadence1sRpm = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                }
+                is StreamState.Idle -> {
+                    if (cadence1sEverConnected) {
+                        cadence1sAvailable = true
+                        cadence1sRpm = 0
+                    } else {
+                        cadence1sAvailable = false
+                        cadence1sRpm = null
+                    }
+                }
+                is StreamState.NotAvailable, is StreamState.Searching -> {
+                    cadence1sEverConnected = false
+                    cadence1sAvailable = false
+                    cadence1sRpm = null
+                }
+            }
         }
         subscribeStream(service, DataType.Type.POWER_LAP) { dp ->
             lapAvgPowerAvailable = dp != null
-            lapAvgPowerWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.roundToInt() }
+            lapAvgPowerWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
         }
         subscribeStream(service, DataType.Type.NORMALIZED_POWER_LAP) { dp ->
             lapNpAvailable = dp != null
-            lapNpWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.roundToInt() }
+            lapNpWatts = dp?.let { (it.values[DataType.Field.POWER] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
         }
-        subscribeStream(service, DataType.Type.SPEED) { dp ->
-            speedAvailable = dp != null
-            speedMps = dp?.let { it.values[DataType.Field.SPEED] ?: it.singleValue }
+        subscribeStreamState(service, DataType.Type.SPEED) { state ->
+            when (state) {
+                is StreamState.Streaming -> {
+                    speedEverConnected = true
+                    speedAvailable = true
+                    val raw = state.dataPoint.values[DataType.Field.SPEED] ?: state.dataPoint.singleValue
+                    speedMps = raw?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+                }
+                is StreamState.Idle -> {
+                    if (speedEverConnected) {
+                        speedAvailable = true
+                        speedMps = 0.0
+                    } else {
+                        speedAvailable = false
+                        speedMps = null
+                    }
+                }
+                is StreamState.NotAvailable, is StreamState.Searching -> {
+                    speedEverConnected = false
+                    speedAvailable = false
+                    speedMps = null
+                }
+            }
         }
         subscribeStream(service, DataType.Type.ELAPSED_TIME_LAP) { dp ->
-            lapElapsedMs = dp?.let { (it.values[DataType.Field.ELAPSED_TIME] ?: it.singleValue)?.toLong() }
+            lapElapsedMs = dp?.let { (it.values[DataType.Field.ELAPSED_TIME] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.toLong() }
         }
 
         // Native workout streams (verified on Karoo 3 OS 4.220)
@@ -294,15 +405,25 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         }
     }
 
+    private fun subscribeStreamState(
+        service: KarooSystemService,
+        dataTypeId: String,
+        onState: (StreamState) -> Unit,
+    ) {
+        consumerIds += service.addConsumer<OnStreamState>(
+            OnStreamState.StartStreaming(dataTypeId),
+        ) { event ->
+            onState(event.state)
+        }
+    }
+
     private fun subscribeStream(
         service: KarooSystemService,
         dataTypeId: String,
         onDataPoint: (DataPoint?) -> Unit,
     ) {
-        consumerIds += service.addConsumer<OnStreamState>(
-            OnStreamState.StartStreaming(dataTypeId),
-        ) { event ->
-            val dp = (event.state as? StreamState.Streaming)?.dataPoint
+        subscribeStreamState(service, dataTypeId) { state ->
+            val dp = (state as? StreamState.Streaming)?.dataPoint
             onDataPoint(dp)
         }
     }
@@ -432,6 +553,16 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         val effectivePowerAvail = (power3sAvailable && power3sWatts != null) ||
             (power1sAvailable && power1sWatts != null)
 
+        val effectiveCadence = if (cadence3sAvailable && cadence3sRpm != null) {
+            cadence3sRpm
+        } else if (cadence1sAvailable && cadence1sRpm != null) {
+            cadence1sRpm
+        } else {
+            null
+        }
+        val effectiveCadenceAvail = (cadence3sAvailable && cadence3sRpm != null) ||
+            (cadence1sAvailable && cadence1sRpm != null)
+
         val telemetry = RawTelemetryInput(
             rideState = rideState,
             isMetricUnits = isMetricUnits,
@@ -443,8 +574,8 @@ class CockpitRideRepository private constructor(private val appContext: Context)
             isPowerAvailable = effectivePowerAvail,
             heartRateBpm = heartRateBpm,
             isHeartRateAvailable = hrAvailable && heartRateBpm != null,
-            cadence3sRpm = cadence3sRpm,
-            isCadenceAvailable = cadenceAvailable && cadence3sRpm != null,
+            cadence3sRpm = effectiveCadence,
+            isCadenceAvailable = effectiveCadenceAvail,
             lapAvgPowerWatts = lapAvgPowerWatts,
             isLapAvgPowerAvailable = lapAvgPowerAvailable && lapAvgPowerWatts != null,
             lapNpWatts = lapNpWatts,

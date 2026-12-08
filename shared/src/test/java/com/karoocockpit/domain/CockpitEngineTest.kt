@@ -245,4 +245,89 @@ class CockpitEngineTest {
         assertEquals("216–236 W", snap.targetRangeText)
         assertNull(snap.needleAngleDeg)
     }
+
+    @Test
+    fun `wkt rem formats hours as H_MM with small ss suffix and sub-hour as MM_SS`() {
+        val longSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(
+                workoutState = WorkoutPlayState.ACTIVE,
+                currentStepZeroBased = 3,
+                stepCount = 18,
+                workoutRemainingMs = 4_857_000L, // 1:20:57
+                powerTarget = TypedTargetInput(targetValue = 226.0, minValue = 216.0, maxValue = 236.0),
+            ),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+        )
+        val longWktRem = longSnap.tiles.first { it.title == "WKT REM" }
+        assertEquals("1:20", longWktRem.valueText)
+        assertEquals("57", longWktRem.valueSuffixText)
+
+        val shortSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(
+                workoutState = WorkoutPlayState.ACTIVE,
+                currentStepZeroBased = 3,
+                stepCount = 18,
+                workoutRemainingMs = 2_412_000L, // 40:12
+                powerTarget = TypedTargetInput(targetValue = 226.0, minValue = 216.0, maxValue = 236.0),
+            ),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+        )
+        val shortWktRem = shortSnap.tiles.first { it.title == "WKT REM" }
+        assertEquals("40:12", shortWktRem.valueText)
+        assertEquals("", shortWktRem.valueSuffixText)
+    }
+
+    @Test
+    fun `coasting cadence renders 0 while disconnected cadence renders dash`() {
+        val coasting = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry().copy(cadence3sRpm = 0, isCadenceAvailable = true),
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+        )
+        val coastingCad = coasting.tiles.first { it.title == "CAD 3S" }
+        assertEquals("0", coastingCad.valueText)
+        assertNull(coastingCad.bgColor)
+
+        val disconnected = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry().copy(cadence3sRpm = null, isCadenceAvailable = false),
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+        )
+        val disconnectedCad = disconnected.tiles.first { it.title == "CAD 3S" }
+        assertEquals("—", disconnectedCad.valueText)
+    }
+
+    @Test
+    fun `workout lap np falls back to step avg until lap np is positive`() {
+        val workout = RawWorkoutInput(
+            workoutState = WorkoutPlayState.ACTIVE,
+            currentStepZeroBased = 3,
+            stepCount = 18,
+            powerTarget = TypedTargetInput(targetValue = 226.0, minValue = 216.0, maxValue = 236.0),
+        )
+
+        val beforeNp = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry().copy(lapNpWatts = 0, isLapNpAvailable = true),
+            workout = workout,
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+            stepAvgPowerWatts = 224,
+        )
+        assertEquals("224", beforeNp.tiles.first { it.title == "LAP NP" }.valueText)
+
+        val afterNp = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry().copy(lapNpWatts = 231, isLapNpAvailable = true),
+            workout = workout,
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+            stepAvgPowerWatts = 224,
+        )
+        assertEquals("231", afterNp.tiles.first { it.title == "LAP NP" }.valueText)
+    }
 }
