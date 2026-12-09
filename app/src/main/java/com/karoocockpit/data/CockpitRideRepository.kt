@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.res.Configuration
 import com.karoocockpit.domain.CockpitEngine
 import com.karoocockpit.domain.CockpitSnapshot
+import com.karoocockpit.domain.NormalPrimaryMetric
 import com.karoocockpit.domain.PrimaryMetricType
 import com.karoocockpit.domain.RampTracker
 import com.karoocockpit.domain.RawTelemetryInput
 import com.karoocockpit.domain.RawWorkoutInput
 import com.karoocockpit.domain.RideRecordingState
 import com.karoocockpit.domain.StepMetricAccumulator
+import com.karoocockpit.domain.SwapTransitionEffect
 import com.karoocockpit.domain.TypedTargetInput
 import com.karoocockpit.domain.WorkoutPlayState
 import com.karoocockpit.domain.ZoneBound
@@ -26,9 +28,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -100,16 +102,65 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var fallbackPrimaryType: PrimaryMetricType? = null
     @Volatile private var fallbackPrimaryTarget: TypedTargetInput? = null
     @Volatile private var lastWorkoutPrimaryMetric: PrimaryMetricType = PrimaryMetricType.POWER
+    @Volatile private var activeNormalPrimary: NormalPrimaryMetric = settingsStore.settings.value.defaultNormalPrimary
+    @Volatile private var lastDefaultNormalPrimary: NormalPrimaryMetric = settingsStore.settings.value.defaultNormalPrimary
+    @Volatile private var swapTransition: SwapTransitionEffect? = null
+    private var swapAnimJob: Job? = null
 
     @Volatile private var lastLoggedWorkoutSummary: String? = null
+    @Volatile private var lastEmittedSnapshot: CockpitSnapshot? = null
 
-    private val _snapshot = MutableStateFlow(buildCurrentSnapshot())
-    val snapshot: StateFlow<CockpitSnapshot> = _snapshot.asStateFlow()
+    private val _snapshot = MutableSharedFlow<CockpitSnapshot>(replay = 1, extraBufferCapacity = 4)
+    val snapshot: SharedFlow<CockpitSnapshot> = _snapshot.asSharedFlow()
 
     init {
+        recomputeSnapshot(forceEmit = true)
         scope.launch {
-            settingsStore.settings.collect {
-                recomputeSnapshot()
+            settingsStore.settings.collect { settings ->
+                if (settings.defaultNormalPrimary != lastDefaultNormalPrimary) {
+                    lastDefaultNormalPrimary = settings.defaultNormalPrimary
+                    activeNormalPrimary = settings.defaultNormalPrimary
+                    swapTransition = null
+                }
+                recomputeSnapshot(forceEmit = true)
+            }
+        }
+    }
+
+    /**
+     * Handles a tile tap from the Karoo RemoteViews touch overlay.
+     * Applies only in Normal Ride mode (never overrides Workout mode).
+     */
+    fun onTileTapped(slotIndex: Int) {
+        if (workoutState != WorkoutPlayState.NONE) return
+        val settings = settingsStore.settings.value
+        val nextPrimary = CockpitEngine.resolveTapOnNormalSlot(
+            settings = settings,
+            activePrimary = activeNormalPrimary,
+            slotIndex = slotIndex,
+        ) ?: return
+        if (nextPrimary == activeNormalPrimary) return
+
+        activeNormalPrimary = nextPrimary
+        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary)
+        Timber.i("KarooCockpit tap-to-focus slot=$slotIndex -> $nextPrimary")
+
+        swapAnimJob?.cancel()
+        swapAnimJob = scope.launch {
+            swapTransition = SwapTransitionEffect(
+                sourceSlotIndex = slotIndex,
+                badgeLabel = badgeLabel,
+                progress = 0.45f,
+            )
+            recomputeSnapshot(forceEmit = true)
+            delay(400L)
+            swapTransition = null
+            recomputeSnapshot(forceEmit = true)
+            // Guarantee a clean repaint after Karoo OS's ~1 Hz RemoteViews throttle window
+            // even when stationary or with no sensors changing.
+            delay(800L)
+            if (swapTransition == null) {
+                recomputeSnapshot(forceEmit = true)
             }
         }
     }
@@ -530,9 +581,11 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         )
     }
 
-    private fun recomputeSnapshot() {
+    private fun recomputeSnapshot(forceEmit: Boolean = false) {
         val snap = buildCurrentSnapshot()
-        _snapshot.value = snap
+        if (!forceEmit && snap == lastEmittedSnapshot) return
+        lastEmittedSnapshot = snap
+        _snapshot.tryEmit(snap)
 
         val summary = "${snap.mode}/${snap.workoutState}/step=${snap.currentStepOneBased}/${snap.stepCount}/" +
             "${snap.primaryMetric}/${snap.targetKind}/${snap.targetRangeText}"
@@ -610,6 +663,8 @@ class CockpitRideRepository private constructor(private val appContext: Context)
             lastWorkoutPrimaryMetric = lastWorkoutPrimaryMetric,
             stepAvgPowerWatts = stepPowerAccumulator.currentAverage,
             stepAvgHrBpm = stepHrAccumulator.currentAverage,
+            activeNormalPrimary = activeNormalPrimary,
+            swapTransition = swapTransition,
         )
     }
 

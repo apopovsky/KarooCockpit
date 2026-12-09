@@ -18,6 +18,6 @@ class KarooCockpitExtensionService : KarooExtension(EXTENSION_ID, EXTENSION_VERS
 
     companion object {
         const val EXTENSION_ID = "karoo-cockpit"
-        const val EXTENSION_VERSION = "1.1.0"
+        const val EXTENSION_VERSION = "1.2.0"
     }
 }

@@ -11,7 +11,9 @@ import android.text.TextUtils
 import com.karoocockpit.domain.CockpitMode
 import com.karoocockpit.domain.CockpitSnapshot
 import com.karoocockpit.domain.MetricZoneResolver
+import com.karoocockpit.domain.NormalPrimaryMetric
 import com.karoocockpit.domain.RideRecordingState
+import com.karoocockpit.domain.SwapTransitionEffect
 import com.karoocockpit.domain.TargetKind
 import com.karoocockpit.domain.TileIcon
 import com.karoocockpit.domain.TileVisual
@@ -143,9 +145,10 @@ object CockpitRenderer {
             dialBottomY = h * 0.455f
         }
 
+        val dialBounds = RectF(padX, dialTopY, w - padX, dialBottomY)
         drawDialSection(
             canvas = canvas,
-            bounds = RectF(padX, dialTopY, w - padX, dialBottomY),
+            bounds = dialBounds,
             snapshot = snapshot,
             p = p,
             compact = false,
@@ -153,14 +156,29 @@ object CockpitRenderer {
 
         val gridTop = dialBottomY + h * 0.012f
         val gridBottom = h - h * 0.012f
+        val gridBounds = RectF(padX, gridTop, w - padX, gridBottom)
         drawTileGrid(
             canvas = canvas,
-            bounds = RectF(padX, gridTop, w - padX, gridBottom),
+            bounds = gridBounds,
             tiles = snapshot.tiles,
             columns = 3,
             rows = 2,
             p = p,
+            showSwappableHint = snapshot.mode == CockpitMode.NORMAL && snapshot.tapToFocusEnabled,
+            swapTransition = snapshot.swapTransition,
         )
+
+        snapshot.swapTransition?.let { fx ->
+            drawSwapFlightOverlay(
+                canvas = canvas,
+                dialBounds = dialBounds,
+                gridBounds = gridBounds,
+                columns = 3,
+                rows = 2,
+                fx = fx,
+                p = p,
+            )
+        }
 
         return bmp
     }
@@ -191,22 +209,38 @@ object CockpitRenderer {
         }
 
         val dialBottom = h * 0.61f
+        val dialBounds = RectF(padX, dialTop, w - padX, dialBottom)
         drawDialSection(
             canvas = canvas,
-            bounds = RectF(padX, dialTop, w - padX, dialBottom),
+            bounds = dialBounds,
             snapshot = snapshot,
             p = p,
             compact = true,
         )
 
+        val gridBounds = RectF(padX, dialBottom + h * 0.020f, w - padX, h - padY)
         drawTileGrid(
             canvas = canvas,
-            bounds = RectF(padX, dialBottom + h * 0.020f, w - padX, h - padY),
+            bounds = gridBounds,
             tiles = snapshot.tiles.take(3),
             columns = 3,
             rows = 1,
             p = p,
+            showSwappableHint = snapshot.mode == CockpitMode.NORMAL && snapshot.tapToFocusEnabled,
+            swapTransition = snapshot.swapTransition,
         )
+
+        snapshot.swapTransition?.let { fx ->
+            drawSwapFlightOverlay(
+                canvas = canvas,
+                dialBounds = dialBounds,
+                gridBounds = gridBounds,
+                columns = 3,
+                rows = 1,
+                fx = fx,
+                p = p,
+            )
+        }
 
         return bmp
     }
@@ -465,7 +499,12 @@ object CockpitRenderer {
         }
 
         if (snapshot.mode == CockpitMode.NORMAL) {
-            drawNormalPowerZoneArc(canvas, arcOval, snapshot, arcPaint, p)
+            when (snapshot.normalPrimaryMetric) {
+                NormalPrimaryMetric.POWER -> drawNormalPowerZoneArc(canvas, arcOval, snapshot, arcPaint, p)
+                NormalPrimaryMetric.HEART_RATE -> drawNormalHrZoneArc(canvas, arcOval, snapshot, arcPaint, p)
+                NormalPrimaryMetric.CADENCE -> drawNormalCadenceArc(canvas, arcOval, snapshot, arcPaint, p)
+                NormalPrimaryMetric.SPEED -> drawNormalSpeedArc(canvas, arcOval, arcPaint)
+            }
         } else if (snapshot.targetKind != TargetKind.NONE) {
             val gap = 1.5f
             drawArcZone(canvas, arcOval, 180f, 36f - gap, p.targetRed, arcPaint)
@@ -663,6 +702,103 @@ object CockpitRenderer {
         }
     }
 
+    private fun drawNormalHrZoneArc(
+        canvas: Canvas,
+        oval: RectF,
+        snapshot: CockpitSnapshot,
+        paint: Paint,
+        p: Palette,
+    ) {
+        val zones = snapshot.normalHrZones
+        if (zones.isEmpty()) {
+            drawArcZone(canvas, oval, 180f, 180f, p.arcNeutral, paint)
+            return
+        }
+        val minScale = (zones.firstOrNull()?.max?.minus(45) ?: 60).coerceIn(45, 110).toDouble()
+        val maxZoneMin = zones.lastOrNull()?.min?.toDouble() ?: 180.0
+        val maxScale = max(maxZoneMin * 1.08, minScale + 60.0)
+        val span = (maxScale - minScale).coerceAtLeast(1.0)
+        val palette = if (zones.size <= 5) {
+            listOf(
+                MetricZoneResolver.ZONE_1_MINT,
+                MetricZoneResolver.ZONE_2_GREEN,
+                MetricZoneResolver.ZONE_3_YELLOW,
+                MetricZoneResolver.ZONE_4_CORAL,
+                MetricZoneResolver.ZONE_6_RED,
+            )
+        } else {
+            listOf(
+                MetricZoneResolver.ZONE_1_MINT,
+                MetricZoneResolver.ZONE_2_GREEN,
+                MetricZoneResolver.ZONE_3_YELLOW,
+                MetricZoneResolver.ZONE_4_CORAL,
+                MetricZoneResolver.ZONE_5_ORANGE_RED,
+                MetricZoneResolver.ZONE_6_RED,
+                MetricZoneResolver.ZONE_7_PURPLE,
+            )
+        }
+
+        val gap = 1.4f
+        zones.forEachIndexed { idx, zone ->
+            val zStart = if (idx == 0) minScale else zone.min.toDouble().coerceAtLeast(minScale)
+            val zEnd = if (idx == zones.lastIndex) maxScale else zone.max.toDouble().coerceAtMost(maxScale)
+            if (zEnd <= zStart) return@forEachIndexed
+
+            val startDeg = 180f + ((zStart - minScale) / span).toFloat().coerceIn(0f, 1f) * 180f
+            val endDeg = 180f + ((zEnd - minScale) / span).toFloat().coerceIn(0f, 1f) * 180f
+            val sweep = (endDeg - startDeg - if (idx < zones.lastIndex) gap else 0f).coerceAtLeast(2f)
+            val color = palette[idx.coerceIn(0, palette.lastIndex)].bgColor
+            drawArcZone(canvas, oval, startDeg, sweep, color, paint)
+        }
+    }
+
+    private fun drawNormalCadenceArc(
+        canvas: Canvas,
+        oval: RectF,
+        snapshot: CockpitSnapshot,
+        paint: Paint,
+        p: Palette,
+    ) {
+        val lowGreen = minOf(snapshot.cadenceGreenMin, snapshot.cadenceGreenMax).toDouble()
+        val highGreen = maxOf(snapshot.cadenceGreenMin, snapshot.cadenceGreenMax).toDouble()
+        val margin = MetricZoneResolver.DEFAULT_CADENCE_AMBER_MARGIN.toDouble()
+        val minScale = (lowGreen - margin * 2.5).coerceAtLeast(30.0)
+        val maxScale = (highGreen + margin * 2.5).coerceAtLeast(minScale + 40.0)
+        val span = (maxScale - minScale).coerceAtLeast(1.0)
+
+        val segments = listOf(
+            Triple(minScale, (lowGreen - margin).coerceAtLeast(minScale), p.targetRed),
+            Triple((lowGreen - margin).coerceAtLeast(minScale), lowGreen, p.targetAmber),
+            Triple(lowGreen, highGreen, p.targetGreen),
+            Triple(highGreen, (highGreen + margin).coerceAtMost(maxScale), p.targetAmber),
+            Triple((highGreen + margin).coerceAtMost(maxScale), maxScale, p.targetRed),
+        )
+        val gap = 1.5f
+        segments.forEachIndexed { idx, (s, e, color) ->
+            if (e <= s) return@forEachIndexed
+            val startDeg = 180f + ((s - minScale) / span).toFloat().coerceIn(0f, 1f) * 180f
+            val endDeg = 180f + ((e - minScale) / span).toFloat().coerceIn(0f, 1f) * 180f
+            val sweep = (endDeg - startDeg - if (idx < segments.lastIndex) gap else 0f).coerceAtLeast(2f)
+            drawArcZone(canvas, oval, startDeg, sweep, color, paint)
+        }
+    }
+
+    private fun drawNormalSpeedArc(
+        canvas: Canvas,
+        oval: RectF,
+        paint: Paint,
+    ) {
+        val palette = MetricZoneResolver.SPEED_7_PALETTE
+        val count = palette.size
+        val stepDeg = 180f / count.toFloat()
+        val gap = 1.5f
+        palette.forEachIndexed { idx, style ->
+            val startDeg = 180f + idx * stepDeg
+            val sweep = (stepDeg - if (idx < count - 1) gap else 0f).coerceAtLeast(2f)
+            drawArcZone(canvas, oval, startDeg, sweep, style.bgColor, paint)
+        }
+    }
+
     private fun drawArcZone(
         canvas: Canvas,
         oval: RectF,
@@ -765,6 +901,8 @@ object CockpitRenderer {
         columns: Int,
         rows: Int,
         p: Palette,
+        showSwappableHint: Boolean = false,
+        swapTransition: SwapTransitionEffect? = null,
     ) {
         if (tiles.isEmpty() || columns <= 0 || rows <= 0) return
         val gapX = bounds.width() * 0.016f
@@ -777,8 +915,73 @@ object CockpitRenderer {
             val row = idx / columns
             val left = bounds.left + col * (tileW + gapX)
             val top = bounds.top + row * (tileH + gapY)
-            drawTile(canvas, RectF(left, top, left + tileW, top + tileH), tile, p)
+            val rect = RectF(left, top, left + tileW, top + tileH)
+            val pulseAlpha = if (swapTransition != null && swapTransition.sourceSlotIndex == idx) {
+                (1f - swapTransition.progress).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            drawTile(
+                canvas = canvas,
+                rect = rect,
+                tile = tile,
+                p = p,
+                showSwappableHint = showSwappableHint && tile.isSwappable,
+                swapPulseStrength = pulseAlpha,
+            )
         }
+    }
+
+    private fun drawSwapFlightOverlay(
+        canvas: Canvas,
+        dialBounds: RectF,
+        gridBounds: RectF,
+        columns: Int,
+        rows: Int,
+        fx: SwapTransitionEffect,
+        p: Palette,
+    ) {
+        val totalSlots = columns * rows
+        if (fx.sourceSlotIndex !in 0 until totalSlots) return
+        val t = fx.progress.coerceIn(0f, 1f)
+        // Ease-out cubic for snappy lift into the dial
+        val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+
+        val gapX = gridBounds.width() * 0.016f
+        val gapY = gridBounds.height() * 0.022f
+        val tileW = (gridBounds.width() - gapX * (columns - 1)) / columns.toFloat()
+        val tileH = (gridBounds.height() - gapY * (rows - 1)) / rows.toFloat()
+        val col = fx.sourceSlotIndex % columns
+        val row = fx.sourceSlotIndex / columns
+        val startX = gridBounds.left + col * (tileW + gapX) + tileW * 0.5f
+        val startY = gridBounds.top + row * (tileH + gapY) + tileH * 0.5f
+        val endX = dialBounds.centerX()
+        val endY = dialBounds.centerY()
+
+        val curX = startX + (endX - startX) * eased
+        val curY = startY + (endY - startY) * eased
+        val alpha = ((1f - t * 0.85f).coerceIn(0f, 1f) * 255f).roundToInt()
+        if (alpha <= 8) return
+
+        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldSans
+            textSize = (dialBounds.height() * 0.085f).coerceIn(14f, 22f)
+            color = 0xFF090D12.toInt()
+            this.alpha = alpha
+        }
+        val tw = textPaint.measureText(fx.badgeLabel)
+        val padH = textPaint.textSize * 0.85f
+        val pillH = textPaint.textSize * 1.65f
+        val pillW = tw + padH * 2f
+        val pillRect = RectF(curX - pillW * 0.5f, curY - pillH * 0.5f, curX + pillW * 0.5f, curY + pillH * 0.5f)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.accentBlue
+            this.alpha = alpha
+        }
+        canvas.drawRoundRect(pillRect, pillH * 0.5f, pillH * 0.5f, bgPaint)
+        val baseline = pillRect.centerY() - (textPaint.descent() + textPaint.ascent()) * 0.5f
+        canvas.drawText(fx.badgeLabel, curX - tw * 0.5f, baseline, textPaint)
     }
 
     private fun drawTile(
@@ -786,6 +989,8 @@ object CockpitRenderer {
         rect: RectF,
         tile: TileVisual,
         p: Palette,
+        showSwappableHint: Boolean = false,
+        swapPulseStrength: Float = 0f,
     ) {
         val w = rect.width()
         val h = rect.height()
@@ -805,6 +1010,40 @@ object CockpitRenderer {
                 color = p.cardBorder
             }
             canvas.drawRoundRect(rect, radius, radius, borderPaint)
+        }
+
+        if (swapPulseStrength > 0.02f) {
+            val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4.5f
+                color = p.accentBlue
+                alpha = (swapPulseStrength * 255f).roundToInt().coerceIn(0, 255)
+            }
+            val inset = 2.2f
+            canvas.drawRoundRect(
+                RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
+                radius,
+                radius,
+                pulsePaint,
+            )
+        }
+
+        if (showSwappableHint) {
+            val dotRadius = (min(w, h) * 0.032f).coerceIn(2.6f, 4.5f)
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = when {
+                    tile.bgColor != null && tile.useDarkContent -> 0x660A0B0D
+                    tile.bgColor != null -> 0x88FFFFFF.toInt()
+                    else -> p.accentBlue
+                }
+            }
+            canvas.drawCircle(
+                rect.right - dotRadius * 2.5f,
+                rect.top + dotRadius * 2.5f,
+                dotRadius,
+                dotPaint,
+            )
         }
 
         val hasColoredBg = tile.bgColor != null

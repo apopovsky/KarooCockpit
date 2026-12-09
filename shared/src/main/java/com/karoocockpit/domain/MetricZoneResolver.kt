@@ -38,6 +38,24 @@ object MetricZoneResolver {
         ZONE_6_RED,
     )
 
+    /**
+     * 7 equal-step speedometer palette progressing smoothly from Green to Red.
+     */
+    val SPEED_7_PALETTE = listOf(
+        ZoneVisualStyle(0xFF22C55E.toInt(), useDarkContent = true),  // Emerald Green
+        ZoneVisualStyle(0xFF7ED957.toInt(), useDarkContent = true),  // Fresh Lime
+        ZoneVisualStyle(0xFFC8E635.toInt(), useDarkContent = true),  // Yellow-Green
+        ZoneVisualStyle(0xFFF6DF3F.toInt(), useDarkContent = true),  // Yellow
+        ZoneVisualStyle(0xFFF9A03F.toInt(), useDarkContent = true),  // Amber-Orange
+        ZoneVisualStyle(0xFFF05A28.toInt(), useDarkContent = false), // Orange-Red
+        ZoneVisualStyle(0xFFDC2626.toInt(), useDarkContent = false), // Crimson Red
+    )
+
+    fun resolveSpeedSegmentIndex(speedDisplay: Double, maxScale: Double): Int {
+        val frac = (speedDisplay / maxScale.coerceAtLeast(1.0)).coerceIn(0.0, 0.9999)
+        return (frac * SPEED_7_PALETTE.size).toInt().coerceIn(0, SPEED_7_PALETTE.lastIndex)
+    }
+
     const val DEFAULT_CADENCE_GREEN_MIN = 80
     const val DEFAULT_CADENCE_GREEN_MAX = 95
     const val DEFAULT_CADENCE_AMBER_MARGIN = 10

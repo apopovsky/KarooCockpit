@@ -68,4 +68,8 @@ object CockpitFormatter {
             else -> "Z$zoneIdx"
         }
     }
+
+    fun formatHrZoneName(zoneIdx: Int, totalZones: Int): String {
+        return formatPowerZoneName(zoneIdx, totalZones)
+    }
 }

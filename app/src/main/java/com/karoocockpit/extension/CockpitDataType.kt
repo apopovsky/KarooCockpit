@@ -1,14 +1,18 @@
 package com.karoocockpit.extension
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import com.karoocockpit.R
 import com.karoocockpit.data.CockpitRideRepository
 import com.karoocockpit.data.CockpitSettingsStore
+import com.karoocockpit.domain.CockpitMode
 import com.karoocockpit.domain.CockpitSnapshot
 import com.karoocockpit.domain.DemoCockpitProvider
 import com.karoocockpit.domain.DemoCockpitProvider.DemoScenario
@@ -58,6 +62,7 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
                     widthPx = targetW,
                     heightPx = targetH,
                     layoutMode = layoutMode,
+                    isPreview = true,
                 ),
             )
             return
@@ -76,6 +81,7 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
                         widthPx = targetW,
                         heightPx = targetH,
                         layoutMode = layoutMode,
+                        isPreview = false,
                     ),
                 )
             }
@@ -93,22 +99,23 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
         widthPx: Int,
         heightPx: Int,
         layoutMode: LayoutMode,
+        isPreview: Boolean,
     ): RemoteViews {
-        return when (snapshot.themePreference) {
+        val rv = when (snapshot.themePreference) {
             ThemePreference.DARK -> singleThemeRemoteViews(context, snapshot, widthPx, heightPx, layoutMode, isNight = true)
             ThemePreference.LIGHT -> singleThemeRemoteViews(context, snapshot, widthPx, heightPx, layoutMode, isNight = false)
             ThemePreference.AUTO -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val rv = RemoteViews(context.packageName, R.layout.remote_cockpit)
+                    val autoRv = RemoteViews(context.packageName, layoutResFor(layoutMode))
                     val lightBmp = renderBitmap(snapshot, widthPx, heightPx, layoutMode, isNight = false)
                     val darkBmp = renderBitmap(snapshot, widthPx, heightPx, layoutMode, isNight = true)
-                    rv.setIcon(
+                    autoRv.setIcon(
                         R.id.img_cockpit_canvas,
                         "setImageIcon",
                         Icon.createWithBitmap(lightBmp),
                         Icon.createWithBitmap(darkBmp),
                     )
-                    rv
+                    autoRv
                 } else {
                     val sysNight = when (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
                         Configuration.UI_MODE_NIGHT_YES -> true
@@ -117,6 +124,58 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
                     }
                     singleThemeRemoteViews(context, snapshot, widthPx, heightPx, layoutMode, isNight = sysNight)
                 }
+            }
+        }
+
+        bindTileTouchOverlay(context, rv, snapshot, layoutMode, isPreview)
+        return rv
+    }
+
+    private fun layoutResFor(layoutMode: LayoutMode): Int = when (layoutMode) {
+        LayoutMode.HALF_PAGE -> R.layout.remote_cockpit_half
+        else -> R.layout.remote_cockpit
+    }
+
+    private fun bindTileTouchOverlay(
+        context: Context,
+        rv: RemoteViews,
+        snapshot: CockpitSnapshot,
+        layoutMode: LayoutMode,
+        isPreview: Boolean,
+    ) {
+        val supportsTouch = !isPreview &&
+            snapshot.mode == CockpitMode.NORMAL &&
+            snapshot.tapToFocusEnabled &&
+            (layoutMode == LayoutMode.FULL_PAGE || layoutMode == LayoutMode.HALF_PAGE)
+
+        if (!supportsTouch) {
+            rv.setViewVisibility(R.id.touch_overlay_root, View.GONE)
+            return
+        }
+
+        rv.setViewVisibility(R.id.touch_overlay_root, View.VISIBLE)
+        val slotViewIds = if (layoutMode == LayoutMode.HALF_PAGE) {
+            HALF_PAGE_TOUCH_IDS
+        } else {
+            FULL_PAGE_TOUCH_IDS
+        }
+        slotViewIds.forEachIndexed { idx, viewId ->
+            val tile = snapshot.tiles.getOrNull(idx)
+            if (tile != null && tile.isSwappable) {
+                rv.setViewVisibility(viewId, View.VISIBLE)
+                val intent = Intent(context, CockpitTileActionReceiver::class.java).apply {
+                    action = CockpitTileActionReceiver.ACTION_TAP_TILE
+                    putExtra(CockpitTileActionReceiver.EXTRA_SLOT_INDEX, idx)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    TAP_REQUEST_CODE_BASE + idx,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                rv.setOnClickPendingIntent(viewId, pi)
+            } else {
+                rv.setViewVisibility(viewId, View.INVISIBLE)
             }
         }
     }
@@ -129,7 +188,7 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
         layoutMode: LayoutMode,
         isNight: Boolean,
     ): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.remote_cockpit)
+        val rv = RemoteViews(context.packageName, layoutResFor(layoutMode))
         rv.setImageViewBitmap(
             R.id.img_cockpit_canvas,
             renderBitmap(snapshot, widthPx, heightPx, layoutMode, isNight),
@@ -156,6 +215,20 @@ class CockpitDataType(extension: String) : DataTypeImpl(extension, TYPE_ID) {
 
     companion object {
         const val TYPE_ID = "cockpit-main"
+        private const val TAP_REQUEST_CODE_BASE = 2400
+        private val FULL_PAGE_TOUCH_IDS = intArrayOf(
+            R.id.touch_tile_0,
+            R.id.touch_tile_1,
+            R.id.touch_tile_2,
+            R.id.touch_tile_3,
+            R.id.touch_tile_4,
+            R.id.touch_tile_5,
+        )
+        private val HALF_PAGE_TOUCH_IDS = intArrayOf(
+            R.id.touch_tile_0,
+            R.id.touch_tile_1,
+            R.id.touch_tile_2,
+        )
 
         fun resolveLayoutMode(config: ViewConfig): LayoutMode {
             val isFullWidth = config.gridSize.first > 35 ||

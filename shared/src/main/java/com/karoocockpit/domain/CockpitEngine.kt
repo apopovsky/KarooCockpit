@@ -90,6 +90,8 @@ object CockpitEngine {
         lastWorkoutPrimaryMetric: PrimaryMetricType = PrimaryMetricType.POWER,
         stepAvgPowerWatts: Int? = null,
         stepAvgHrBpm: Int? = null,
+        activeNormalPrimary: NormalPrimaryMetric? = null,
+        swapTransition: SwapTransitionEffect? = null,
     ): CockpitSnapshot {
         val isNight = when (settings.themePreference) {
             ThemePreference.DARK -> true
@@ -99,7 +101,13 @@ object CockpitEngine {
 
         if (workout.workoutState == WorkoutPlayState.NONE) {
             rampTracker.reset()
-            return buildNormalSnapshot(telemetry, settings, isNight)
+            return buildNormalSnapshot(
+                telemetry = telemetry,
+                settings = settings,
+                isNight = isNight,
+                activePrimary = activeNormalPrimary ?: settings.defaultNormalPrimary,
+                swapTransition = swapTransition,
+            )
         }
 
         return buildWorkoutSnapshot(
@@ -114,36 +122,216 @@ object CockpitEngine {
         )
     }
 
+    /**
+     * Resolves the 6 displayed tile metrics in Normal mode while keeping every metric anchored
+     * to its canonical home slot:
+     * - If [activePrimary] == [settings.defaultNormalPrimary], each slot shows its home metric.
+     * - Otherwise, only the slot whose home metric is [activePrimary] temporarily displays
+     *   [settings.defaultNormalPrimary], while all other 5 slots remain in their home positions.
+     */
+    fun resolveNormalDisplaySlots(
+        settings: CockpitSettings,
+        activePrimary: NormalPrimaryMetric,
+    ): List<NormalTileMetric> {
+        val defaultPrimary = settings.defaultNormalPrimary
+        val homeSlots = CockpitSettings.resolveNormalHomeSlots(defaultPrimary, settings.normalTileOrder)
+        if (activePrimary == defaultPrimary) return homeSlots
+        val defaultTile = defaultPrimary.toTileMetric()
+        return homeSlots.map { homeMetric ->
+            if (homeMetric.primaryEquivalent == activePrimary) defaultTile else homeMetric
+        }
+    }
+
+    /**
+     * Returns the new [NormalPrimaryMetric] after tapping tile [slotIndex] in Normal mode,
+     * or null if the tapped tile is not swappable or out of range.
+     */
+    fun resolveTapOnNormalSlot(
+        settings: CockpitSettings,
+        activePrimary: NormalPrimaryMetric,
+        slotIndex: Int,
+    ): NormalPrimaryMetric? {
+        if (!settings.tapToFocusEnabled) return null
+        val displayed = resolveNormalDisplaySlots(settings, activePrimary)
+        val tappedMetric = displayed.getOrNull(slotIndex) ?: return null
+        return tappedMetric.primaryEquivalent
+    }
+
+    fun normalDialLabel(metric: NormalPrimaryMetric): String = when (metric) {
+        NormalPrimaryMetric.POWER -> "3S POWER"
+        NormalPrimaryMetric.HEART_RATE -> "HEART RATE"
+        NormalPrimaryMetric.CADENCE -> "3S CADENCE"
+        NormalPrimaryMetric.SPEED -> "SPEED"
+    }
+
     private fun buildNormalSnapshot(
         telemetry: RawTelemetryInput,
         settings: CockpitSettings,
         isNight: Boolean,
+        activePrimary: NormalPrimaryMetric,
+        swapTransition: SwapTransitionEffect?,
     ): CockpitSnapshot {
-        val zones = resolveEffectivePowerZones(telemetry.powerZones, telemetry.ftpWatts)
-        val power = telemetry.power3sWatts
-        val hasPower = telemetry.isPowerAvailable && power != null
-        val zoneIdx = if (hasPower && power > 0) {
-            MetricZoneResolver.resolveZoneIndex(power, zones)
-        } else {
-            null
-        }
-        val zoneStyle = MetricZoneResolver.resolveHrOrPowerZoneStyle(power, hasPower, zones)
+        val powerZones = resolveEffectivePowerZones(telemetry.powerZones, telemetry.ftpWatts)
+        val hrZones = resolveEffectiveHrZones(telemetry.heartRateZones)
 
-        val maxZoneMin = zones.lastOrNull()?.min?.toDouble() ?: (telemetry.ftpWatts * 1.5)
-        val maxScaleWatts = max(telemetry.ftpWatts * 1.55, maxZoneMin * 1.15).coerceAtLeast(250.0)
-        val needleAngle = if (hasPower) {
-            val fraction = (power.coerceAtLeast(0).toDouble() / maxScaleWatts).coerceIn(0.0, 1.0)
-            (180.0 + fraction * 180.0).toFloat().coerceIn(182f, 358f)
-        } else {
-            null
-        }
+        val dialLabel = normalDialLabel(activePrimary)
+        val dialValueText: String
+        val dialUnitText: String
+        val isPrimaryAvailable: Boolean
+        val sensorUnavailableLabel: String?
+        val pillText: String
+        val pillBgColor: Int
+        val pillUseDarkText: Boolean
+        val needleAngle: Float?
 
-        val pillText = if (zoneIdx != null) {
-            CockpitFormatter.formatPowerZoneName(zoneIdx, zones.size)
-        } else if (!hasPower) {
-            "NO SENSOR"
-        } else {
-            "COASTING"
+        when (activePrimary) {
+            NormalPrimaryMetric.POWER -> {
+                val power = telemetry.power3sWatts
+                val hasPower = telemetry.isPowerAvailable && power != null
+                val zoneIdx = if (hasPower && power > 0) {
+                    MetricZoneResolver.resolveZoneIndex(power, powerZones)
+                } else {
+                    null
+                }
+                val zoneStyle = MetricZoneResolver.resolveHrOrPowerZoneStyle(power, hasPower, powerZones)
+                val maxZoneMin = powerZones.lastOrNull()?.min?.toDouble() ?: (telemetry.ftpWatts * 1.5)
+                val maxScaleWatts = max(telemetry.ftpWatts * 1.55, maxZoneMin * 1.15).coerceAtLeast(250.0)
+                needleAngle = if (hasPower) {
+                    val fraction = (power.coerceAtLeast(0).toDouble() / maxScaleWatts).coerceIn(0.0, 1.0)
+                    (180.0 + fraction * 180.0).toFloat().coerceIn(182f, 358f)
+                } else {
+                    null
+                }
+                dialValueText = if (hasPower) power.toString() else "—"
+                dialUnitText = "W"
+                isPrimaryAvailable = hasPower
+                sensorUnavailableLabel = if (hasPower) null else "Power unavailable"
+                pillText = when {
+                    zoneIdx != null -> CockpitFormatter.formatPowerZoneName(zoneIdx, powerZones.size)
+                    !hasPower -> "NO SENSOR"
+                    else -> "COASTING"
+                }
+                pillBgColor = zoneStyle?.bgColor ?: neutralPillBg(isNight)
+                pillUseDarkText = zoneStyle?.useDarkContent ?: !isNight
+            }
+
+            NormalPrimaryMetric.HEART_RATE -> {
+                val hr = telemetry.heartRateBpm
+                val hasHr = telemetry.isHeartRateAvailable && hr != null
+                val zoneIdx = if (hasHr && hr > 0) {
+                    MetricZoneResolver.resolveZoneIndex(hr, hrZones)
+                } else {
+                    null
+                }
+                val zoneStyle = MetricZoneResolver.resolveHrOrPowerZoneStyle(hr, hasHr, hrZones)
+                val minScaleHr = (hrZones.firstOrNull()?.max?.minus(45) ?: 60).coerceIn(45, 110).toDouble()
+                val maxZoneMin = hrZones.lastOrNull()?.min?.toDouble() ?: 180.0
+                val maxScaleHr = max(maxZoneMin * 1.08, minScaleHr + 60.0)
+                needleAngle = if (hasHr && hr > 0) {
+                    val fraction = ((hr.toDouble() - minScaleHr) / (maxScaleHr - minScaleHr)).coerceIn(0.0, 1.0)
+                    (180.0 + fraction * 180.0).toFloat().coerceIn(182f, 358f)
+                } else {
+                    null
+                }
+                dialValueText = if (hasHr) hr.toString() else "—"
+                dialUnitText = "bpm"
+                isPrimaryAvailable = hasHr
+                sensorUnavailableLabel = if (hasHr) null else "HR unavailable"
+                pillText = when {
+                    zoneIdx != null -> CockpitFormatter.formatHrZoneName(zoneIdx, hrZones.size)
+                    !hasHr -> "NO SENSOR"
+                    else -> "IDLE"
+                }
+                pillBgColor = zoneStyle?.bgColor ?: neutralPillBg(isNight)
+                pillUseDarkText = zoneStyle?.useDarkContent ?: !isNight
+            }
+
+            NormalPrimaryMetric.CADENCE -> {
+                val cad = telemetry.cadence3sRpm
+                val hasCad = telemetry.isCadenceAvailable && cad != null
+                val lowGreen = minOf(settings.cadenceGreenMin, settings.cadenceGreenMax)
+                val highGreen = maxOf(settings.cadenceGreenMin, settings.cadenceGreenMax)
+                val margin = MetricZoneResolver.DEFAULT_CADENCE_AMBER_MARGIN
+                val cadStyle = MetricZoneResolver.resolveCadenceStyle(
+                    cadenceRpm = cad,
+                    isAvailable = hasCad,
+                    greenMin = lowGreen,
+                    greenMax = highGreen,
+                )
+                val minScale = (lowGreen - margin * 2.5).coerceAtLeast(30.0)
+                val maxScale = (highGreen + margin * 2.5).coerceAtLeast(minScale + 40.0)
+                needleAngle = if (hasCad) {
+                    if (cad <= 0) {
+                        182f
+                    } else {
+                        val fraction = ((cad.toDouble() - minScale) / (maxScale - minScale)).coerceIn(0.0, 1.0)
+                        (180.0 + fraction * 180.0).toFloat().coerceIn(182f, 358f)
+                    }
+                } else {
+                    null
+                }
+                dialValueText = if (hasCad) cad.toString() else "—"
+                dialUnitText = "rpm"
+                isPrimaryAvailable = hasCad
+                sensorUnavailableLabel = if (hasCad) null else "Cadence unavailable"
+                pillText = when {
+                    !hasCad -> "NO SENSOR"
+                    cad <= 0 -> "COASTING"
+                    cad in lowGreen..highGreen -> "OPTIMAL $lowGreen-$highGreen"
+                    cad < lowGreen -> "LOW CADENCE"
+                    else -> "HIGH CADENCE"
+                }
+                pillBgColor = cadStyle?.bgColor ?: neutralPillBg(isNight)
+                pillUseDarkText = cadStyle?.useDarkContent ?: !isNight
+            }
+
+            NormalPrimaryMetric.SPEED -> {
+                val speedMps = telemetry.speedMps
+                val hasSpeed = telemetry.isSpeedAvailable && speedMps != null && speedMps.isFinite() && speedMps >= 0.0
+                val (speedValStr, speedUnit) = CockpitFormatter.formatSpeed(if (hasSpeed) speedMps else null, telemetry.isMetricUnits)
+                val speedDisplay = if (hasSpeed) {
+                    if (telemetry.isMetricUnits) speedMps * 3.6 else speedMps * 2.23693629
+                } else {
+                    0.0
+                }
+                // 7 equal segments: 8 km/h each (0..56 km/h) or 5 mph each (0..35 mph)
+                val maxScale = if (telemetry.isMetricUnits) 56.0 else 35.0
+                needleAngle = if (hasSpeed) {
+                    val fraction = (speedDisplay / maxScale).coerceIn(0.0, 1.0)
+                    (180.0 + fraction * 180.0).toFloat().coerceIn(182f, 358f)
+                } else {
+                    null
+                }
+                dialValueText = speedValStr
+                dialUnitText = speedUnit
+                isPrimaryAvailable = hasSpeed
+                sensorUnavailableLabel = if (hasSpeed) null else "Speed unavailable"
+                when {
+                    !hasSpeed -> {
+                        pillText = "NO SENSOR"
+                        pillBgColor = neutralPillBg(isNight)
+                        pillUseDarkText = !isNight
+                    }
+                    speedDisplay < 1.0 -> {
+                        pillText = "STOPPED"
+                        pillBgColor = neutralPillBg(isNight)
+                        pillUseDarkText = !isNight
+                    }
+                    else -> {
+                        val segIdx = MetricZoneResolver.resolveSpeedSegmentIndex(speedDisplay, maxScale)
+                        val segStyle = MetricZoneResolver.SPEED_7_PALETTE[segIdx]
+                        pillText = when (segIdx) {
+                            0, 1 -> "EASY"
+                            2 -> "CRUISE"
+                            3, 4 -> "TEMPO"
+                            5 -> "FAST"
+                            else -> "SPRINT"
+                        }
+                        pillBgColor = segStyle.bgColor
+                        pillUseDarkText = segStyle.useDarkContent
+                    }
+                }
+            }
         }
 
         val hasLiveLapNp = telemetry.isLapNpAvailable && (telemetry.lapNpWatts ?: 0) > 0
@@ -153,29 +341,39 @@ object CockpitEngine {
             else -> null
         }
 
-        val tiles = listOf(
-            buildPowerZoneTile(
-                title = "LAP AVG",
-                watts = telemetry.lapAvgPowerWatts,
-                isAvailable = telemetry.isLapAvgPowerAvailable,
-                zones = zones,
-            ),
-            buildFreeCadenceTile(telemetry, settings),
-            buildHrZoneTile(
-                title = "HR",
-                hrBpm = telemetry.heartRateBpm,
-                isAvailable = telemetry.isHeartRateAvailable,
-                hrZones = telemetry.heartRateZones,
-            ),
-            buildPowerZoneTile(
-                title = "LAP NP",
-                watts = effectiveLapNpWatts,
-                isAvailable = effectiveLapNpWatts != null,
-                zones = zones,
-            ),
-            buildSpeedTile(telemetry),
-            buildLapTimeTile(telemetry),
-        )
+        val displaySlots = resolveNormalDisplaySlots(settings, activePrimary)
+        val tiles = displaySlots.map { slotMetric ->
+            val baseTile = when (slotMetric) {
+                NormalTileMetric.POWER_3S -> buildPowerZoneTile(
+                    title = "PWR 3S",
+                    watts = telemetry.power3sWatts,
+                    isAvailable = telemetry.isPowerAvailable,
+                    zones = powerZones,
+                )
+                NormalTileMetric.HEART_RATE -> buildHrZoneTile(
+                    title = "HR",
+                    hrBpm = telemetry.heartRateBpm,
+                    isAvailable = telemetry.isHeartRateAvailable,
+                    hrZones = hrZones,
+                )
+                NormalTileMetric.CADENCE -> buildFreeCadenceTile(telemetry, settings)
+                NormalTileMetric.SPEED -> buildSpeedTile(telemetry)
+                NormalTileMetric.LAP_AVG_POWER -> buildPowerZoneTile(
+                    title = "LAP AVG",
+                    watts = telemetry.lapAvgPowerWatts,
+                    isAvailable = telemetry.isLapAvgPowerAvailable,
+                    zones = powerZones,
+                )
+                NormalTileMetric.LAP_NP -> buildPowerZoneTile(
+                    title = "LAP NP",
+                    watts = effectiveLapNpWatts,
+                    isAvailable = effectiveLapNpWatts != null,
+                    zones = powerZones,
+                )
+                NormalTileMetric.LAP_TIME -> buildLapTimeTile(telemetry)
+            }
+            baseTile.copy(isSwappable = slotMetric.primaryEquivalent != null)
+        }
 
         return CockpitSnapshot(
             mode = CockpitMode.NORMAL,
@@ -184,20 +382,41 @@ object CockpitEngine {
             themePreference = settings.themePreference,
             isSystemNightMode = telemetry.isSystemNightMode,
             isMetricUnits = telemetry.isMetricUnits,
-            primaryMetric = PrimaryMetricType.POWER,
-            dialLabel = "3S POWER",
-            dialValueText = if (hasPower) power.toString() else "—",
-            dialUnitText = "W",
-            isPrimarySensorAvailable = hasPower,
-            sensorUnavailableLabel = if (hasPower) null else "Power unavailable",
+            primaryMetric = if (activePrimary == NormalPrimaryMetric.HEART_RATE) {
+                PrimaryMetricType.HEART_RATE
+            } else {
+                PrimaryMetricType.POWER
+            },
+            normalPrimaryMetric = activePrimary,
+            dialLabel = dialLabel,
+            dialValueText = dialValueText,
+            dialUnitText = dialUnitText,
+            isPrimarySensorAvailable = isPrimaryAvailable,
+            sensorUnavailableLabel = sensorUnavailableLabel,
             targetKind = TargetKind.NONE,
             statusPillText = pillText,
-            statusPillBgColor = zoneStyle?.bgColor ?: neutralPillBg(isNight),
-            statusPillUseDarkText = zoneStyle?.useDarkContent ?: !isNight,
-            normalPowerZones = zones,
+            statusPillBgColor = pillBgColor,
+            statusPillUseDarkText = pillUseDarkText,
+            normalPowerZones = powerZones,
+            normalHrZones = hrZones,
+            cadenceGreenMin = settings.cadenceGreenMin,
+            cadenceGreenMax = settings.cadenceGreenMax,
             ftpWatts = telemetry.ftpWatts,
             needleAngleDeg = needleAngle,
+            tapToFocusEnabled = settings.tapToFocusEnabled,
+            swapTransition = swapTransition,
             tiles = tiles,
+        )
+    }
+
+    private fun resolveEffectiveHrZones(zones: List<ZoneBound>): List<ZoneBound> {
+        if (zones.isNotEmpty()) return zones
+        return listOf(
+            ZoneBound(0, 120),
+            ZoneBound(121, 140),
+            ZoneBound(141, 155),
+            ZoneBound(156, 170),
+            ZoneBound(171, 220),
         )
     }
 

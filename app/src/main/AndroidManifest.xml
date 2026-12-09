@@ -30,6 +30,14 @@
                 android:resource="@xml/extension_info" />
         </service>
 
+        <receiver
+            android:name=".extension.CockpitTileActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.karoocockpit.action.TAP_TILE" />
+            </intent-filter>
+        </receiver>
+
         <meta-data
             android:name="io.hammerhead.karooext.MANIFEST_URL"
             android:value="https://github.com/apopovsky/KarooCockpit/releases/latest/download/manifest.json" />

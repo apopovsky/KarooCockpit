@@ -330,4 +330,147 @@ class CockpitEngineTest {
         )
         assertEquals("231", afterNp.tiles.first { it.title == "LAP NP" }.valueText)
     }
+
+    @Test
+    fun `normal mode tap swap preserves home slot positions across multiple swaps`() {
+        val settings = CockpitSettings()
+        // Default home order: [LAP_AVG_POWER, CADENCE, HEART_RATE, LAP_NP, SPEED, LAP_TIME]
+        assertEquals(
+            listOf(
+                NormalTileMetric.LAP_AVG_POWER,
+                NormalTileMetric.CADENCE,
+                NormalTileMetric.HEART_RATE,
+                NormalTileMetric.LAP_NP,
+                NormalTileMetric.SPEED,
+                NormalTileMetric.LAP_TIME,
+            ),
+            CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.POWER),
+        )
+
+        // 1. Tap CADENCE (slot 1) -> dial=CADENCE, slot 1 temporarily holds POWER_3S
+        val afterCadTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.POWER, slotIndex = 1)
+        assertEquals(NormalPrimaryMetric.CADENCE, afterCadTap)
+        assertEquals(
+            listOf(
+                NormalTileMetric.LAP_AVG_POWER,
+                NormalTileMetric.POWER_3S,
+                NormalTileMetric.HEART_RATE,
+                NormalTileMetric.LAP_NP,
+                NormalTileMetric.SPEED,
+                NormalTileMetric.LAP_TIME,
+            ),
+            CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.CADENCE),
+        )
+
+        // 2. Tap SPEED (slot 4) -> CADENCE returns to slot 1, POWER_3S occupies slot 4
+        val afterSpeedTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.CADENCE, slotIndex = 4)
+        assertEquals(NormalPrimaryMetric.SPEED, afterSpeedTap)
+        assertEquals(
+            listOf(
+                NormalTileMetric.LAP_AVG_POWER,
+                NormalTileMetric.CADENCE,
+                NormalTileMetric.HEART_RATE,
+                NormalTileMetric.LAP_NP,
+                NormalTileMetric.POWER_3S,
+                NormalTileMetric.LAP_TIME,
+            ),
+            CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.SPEED),
+        )
+
+        // 3. Tap POWER_3S (currently in slot 4) -> POWER returns to dial, SPEED returns to slot 4
+        val afterPowerTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.SPEED, slotIndex = 4)
+        assertEquals(NormalPrimaryMetric.POWER, afterPowerTap)
+        assertEquals(
+            CockpitSettings.DEFAULT_NORMAL_TILE_ORDER,
+            CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.POWER),
+        )
+
+        // Non-swappable tile (slot 0 = LAP AVG) returns null
+        assertNull(CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.POWER, slotIndex = 0))
+    }
+
+    @Test
+    fun `changing default primary swaps old primary into new primary slot without drifting other tiles`() {
+        val initial = CockpitSettings()
+        val updated = CockpitSettings.withDefaultNormalPrimary(initial, NormalPrimaryMetric.SPEED)
+        assertEquals(NormalPrimaryMetric.SPEED, updated.defaultNormalPrimary)
+        assertEquals(
+            listOf(
+                NormalTileMetric.LAP_AVG_POWER,
+                NormalTileMetric.CADENCE,
+                NormalTileMetric.HEART_RATE,
+                NormalTileMetric.LAP_NP,
+                NormalTileMetric.POWER_3S,
+                NormalTileMetric.LAP_TIME,
+            ),
+            updated.normalTileOrder,
+        )
+    }
+
+    @Test
+    fun `normal mode renders cadence speed and hr dials properly and workout mode ignores normal primary`() {
+        val cadenceSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+            activeNormalPrimary = NormalPrimaryMetric.CADENCE,
+        )
+        assertEquals(NormalPrimaryMetric.CADENCE, cadenceSnap.normalPrimaryMetric)
+        assertEquals("3S CADENCE", cadenceSnap.dialLabel)
+        assertEquals("87", cadenceSnap.dialValueText)
+        assertEquals("rpm", cadenceSnap.dialUnitText)
+        assertEquals("OPTIMAL 80-95", cadenceSnap.statusPillText)
+        assertEquals("PWR 3S", cadenceSnap.tiles[1].title)
+
+        val speedSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+            activeNormalPrimary = NormalPrimaryMetric.SPEED,
+        )
+        assertEquals(NormalPrimaryMetric.SPEED, speedSnap.normalPrimaryMetric)
+        assertEquals("SPEED", speedSnap.dialLabel)
+        assertEquals("33.4", speedSnap.dialValueText)
+        assertEquals("km/h", speedSnap.dialUnitText)
+        assertEquals("TEMPO", speedSnap.statusPillText)
+        assertEquals("PWR 3S", speedSnap.tiles[4].title)
+
+        val hrSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = CockpitSettings(),
+            rampTracker = RampTracker(),
+            activeNormalPrimary = NormalPrimaryMetric.HEART_RATE,
+        )
+        assertEquals(NormalPrimaryMetric.HEART_RATE, hrSnap.normalPrimaryMetric)
+        assertEquals("HEART RATE", hrSnap.dialLabel)
+        assertEquals("142", hrSnap.dialValueText)
+        assertEquals("bpm", hrSnap.dialUnitText)
+        assertEquals("PWR 3S", hrSnap.tiles[2].title)
+
+        // Workout mode must always ignore activeNormalPrimary and show workout target metric
+        val workoutSnap = CockpitEngine.buildSnapshot(
+            telemetry = baseTelemetry(),
+            workout = RawWorkoutInput(
+                workoutState = WorkoutPlayState.ACTIVE,
+                currentStepZeroBased = 2,
+                stepCount = 10,
+                powerTarget = TypedTargetInput(targetValue = 220.0, minValue = 210.0, maxValue = 230.0),
+            ),
+            settings = CockpitSettings(defaultNormalPrimary = NormalPrimaryMetric.SPEED),
+            rampTracker = RampTracker(),
+            activeNormalPrimary = NormalPrimaryMetric.CADENCE,
+        )
+        assertEquals(CockpitMode.WORKOUT, workoutSnap.mode)
+        assertEquals(PrimaryMetricType.POWER, workoutSnap.primaryMetric)
+        assertEquals("3S POWER", workoutSnap.dialLabel)
+    }
+
+    @Test
+    fun `tap to focus disabled returns null for swappable tiles`() {
+        val disabled = CockpitSettings(tapToFocusEnabled = false)
+        assertNull(CockpitEngine.resolveTapOnNormalSlot(disabled, NormalPrimaryMetric.POWER, slotIndex = 1))
+    }
 }

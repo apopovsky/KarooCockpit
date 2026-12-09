@@ -34,6 +34,8 @@ object DemoCockpitProvider {
         scenario: DemoScenario,
         settings: CockpitSettings = CockpitSettings(),
         isSystemNightMode: Boolean = false,
+        activeNormalPrimary: NormalPrimaryMetric? = null,
+        swapTransition: SwapTransitionEffect? = null,
     ): CockpitSnapshot {
         val baseTelemetry = RawTelemetryInput(
             rideState = RideRecordingState.RECORDING,
@@ -64,6 +66,8 @@ object DemoCockpitProvider {
                 workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
                 settings = settings,
                 rampTracker = tracker,
+                activeNormalPrimary = activeNormalPrimary,
+                swapTransition = swapTransition,
             )
 
             DemoScenario.POWER_WORKOUT -> CockpitEngine.buildSnapshot(
