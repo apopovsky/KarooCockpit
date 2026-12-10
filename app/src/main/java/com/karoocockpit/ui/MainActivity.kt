@@ -22,6 +22,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.karoocockpit.R
 import com.karoocockpit.data.CockpitSettingsStore
 import com.karoocockpit.domain.CockpitEngine
 import com.karoocockpit.domain.CockpitPreset
@@ -93,13 +94,13 @@ class MainActivity : ComponentActivity() {
 
         // Header
         root.addView(TextView(this).apply {
-            text = "KAROO COCKPIT"
+            text = getString(R.string.settings_title)
             setTextColor(Color.parseColor("#14C23A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             typeface = Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "Pantalla principal para salidas libres y workouts nativos"
+            text = getString(R.string.settings_subtitle)
             setTextColor(Color.parseColor("#9CA3AF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, dp(2), 0, dp(12))
@@ -107,11 +108,11 @@ class MainActivity : ComponentActivity() {
 
         // Static Preview Card
         val previewCard = createCardContainer()
-        previewCard.addView(sectionHeader("VISTA PREVIA"))
+        previewCard.addView(sectionHeader(getString(R.string.section_preview)))
         scenarioValueText = addStepperRow(
             parent = previewCard,
-            title = "Escenario de vista previa",
-            subtitle = "Cambia el modo para inspeccionar diales y tarjetas",
+            title = getString(R.string.preview_scenario_title),
+            subtitle = getString(R.string.preview_scenario_subtitle),
             onMinus = { cycleScenario(-1) },
             onPlus = { cycleScenario(+1) },
             minusLabel = "◀",
@@ -159,7 +160,7 @@ class MainActivity : ComponentActivity() {
         previewFrame.addView(previewImage)
         previewCard.addView(previewFrame)
         previewHintText = TextView(this).apply {
-            text = "Tocá cualquier tarjeta con punto azul en la vista previa para probar el intercambio"
+            text = getString(R.string.preview_tap_hint)
             setTextColor(Color.parseColor("#9CA3AF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             gravity = Gravity.CENTER
@@ -172,12 +173,12 @@ class MainActivity : ComponentActivity() {
         val normalCard = createCardContainer().apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
         }
-        normalCard.addView(sectionHeader("DIAL, PRESETS Y TARJETAS"))
+        normalCard.addView(sectionHeader(getString(R.string.section_normal_mode)))
 
         powerSmoothingText = addStepperRow(
             parent = normalCard,
-            title = "Suavizado de potencia",
-            subtitle = "Aplica al dial en salida libre y workout (1s, 3s, 5s, 10s, 30s)",
+            title = getString(R.string.power_smoothing_title),
+            subtitle = getString(R.string.power_smoothing_subtitle),
             onMinus = { cyclePowerSmoothing(-1) },
             onPlus = { cyclePowerSmoothing(+1) },
             minusLabel = "◀",
@@ -186,8 +187,8 @@ class MainActivity : ComponentActivity() {
 
         presetValueText = addStepperRow(
             parent = normalCard,
-            title = "Preset rápido (Salida Libre)",
-            subtitle = "Aplica dial + 6 tarjetas pensadas para cada tipo de salida",
+            title = getString(R.string.preset_title),
+            subtitle = getString(R.string.preset_subtitle),
             onMinus = { cyclePreset(-1) },
             onPlus = { cyclePreset(+1) },
             minusLabel = "◀",
@@ -205,8 +206,8 @@ class MainActivity : ComponentActivity() {
 
         normalPrimaryText = addStepperRow(
             parent = normalCard,
-            title = "Métrica principal por defecto",
-            subtitle = "Solo aplica en salida libre; en workout siempre manda el objetivo del paso",
+            title = getString(R.string.normal_primary_title),
+            subtitle = getString(R.string.normal_primary_subtitle),
             onMinus = { cycleDefaultNormalPrimary(-1) },
             onPlus = { cycleDefaultNormalPrimary(+1) },
             minusLabel = "◀",
@@ -215,8 +216,8 @@ class MainActivity : ComponentActivity() {
 
         tapToFocusText = addStepperRow(
             parent = normalCard,
-            title = "Intercambio táctil en pantalla",
-            subtitle = "Toca Velocidad, Cadencia, HR o Potencia para subirla al dial (conservando su lugar)",
+            title = getString(R.string.tap_to_focus_title),
+            subtitle = getString(R.string.tap_to_focus_subtitle),
             onMinus = { settingsStore.update { it.copy(tapToFocusEnabled = !it.tapToFocusEnabled) } },
             onPlus = { settingsStore.update { it.copy(tapToFocusEnabled = !it.tapToFocusEnabled) } },
             minusLabel = "◀",
@@ -224,14 +225,14 @@ class MainActivity : ComponentActivity() {
         )
 
         normalCard.addView(TextView(this).apply {
-            text = "Personalizar las 6 tarjetas"
+            text = getString(R.string.tile_customize_title)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(10), 0, dp(4))
         })
 
-        // 2-tab switcher: Salida Libre vs Workout
+        // 2-tab switcher: Free Ride vs Workout
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -240,7 +241,7 @@ class MainActivity : ComponentActivity() {
             ).apply { bottomMargin = dp(6) }
         }
         tabNormalBtn = Button(this).apply {
-            text = "Salida Libre"
+            text = getString(R.string.tab_free_ride)
             textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
             isAllCaps = false
@@ -250,7 +251,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { selectGridTab(workout = false) }
         }
         tabWorkoutBtn = Button(this).apply {
-            text = "Workout"
+            text = getString(R.string.tab_workout)
             textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
             isAllCaps = false
@@ -264,7 +265,7 @@ class MainActivity : ComponentActivity() {
         normalCard.addView(tabRow)
 
         gridHintText = TextView(this).apply {
-            text = "Tocá una tarjeta para cambiar su campo · Mantené presionada para arrastrar y reordenar"
+            text = getString(R.string.tile_grid_hint)
             setTextColor(Color.parseColor("#9CA3AF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setPadding(0, 0, 0, dp(8))
@@ -287,7 +288,7 @@ class MainActivity : ComponentActivity() {
         normalCard.addView(tileReorderGrid)
 
         resetTilesBtn = Button(this).apply {
-            text = "Restaurar Salida Libre por defecto"
+            text = getString(R.string.btn_reset_normal)
             setTextColor(Color.parseColor("#CBD5E1"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
@@ -323,12 +324,12 @@ class MainActivity : ComponentActivity() {
         val configCard = createCardContainer().apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
         }
-        configCard.addView(sectionHeader("CONFIGURACIÓN DE LA EXTENSIÓN"))
+        configCard.addView(sectionHeader(getString(R.string.section_extension_settings)))
 
         themeValueText = addStepperRow(
             parent = configCard,
-            title = "Tema de color",
-            subtitle = "Auto sigue el modo Día/Noche configurado en Karoo OS",
+            title = getString(R.string.theme_title),
+            subtitle = getString(R.string.theme_subtitle),
             onMinus = { cycleTheme(-1) },
             onPlus = { cycleTheme(+1) },
             minusLabel = "◀",
@@ -337,40 +338,40 @@ class MainActivity : ComponentActivity() {
 
         powerTolText = addStepperRow(
             parent = configCard,
-            title = "Tolerancia de potencia",
-            subtitle = "Margen +/- cuando el paso define un valor único (ej. 225W)",
+            title = getString(R.string.power_tol_title),
+            subtitle = getString(R.string.power_tol_subtitle),
             onMinus = { settingsStore.update { it.copy(powerToleranceWatts = it.powerToleranceWatts - 5) } },
             onPlus = { settingsStore.update { it.copy(powerToleranceWatts = it.powerToleranceWatts + 5) } },
         )
 
         hrTolText = addStepperRow(
             parent = configCard,
-            title = "Tolerancia de frecuencia cardíaca",
-            subtitle = "Margen +/- en workouts guiados por pulso (bpm)",
+            title = getString(R.string.hr_tol_title),
+            subtitle = getString(R.string.hr_tol_subtitle),
             onMinus = { settingsStore.update { it.copy(hrToleranceBpm = it.hrToleranceBpm - 1) } },
             onPlus = { settingsStore.update { it.copy(hrToleranceBpm = it.hrToleranceBpm + 1) } },
         )
 
         cadTolText = addStepperRow(
             parent = configCard,
-            title = "Tolerancia de cadencia target",
-            subtitle = "Margen +/- cuando el workout prescribe cadencia objetivo",
+            title = getString(R.string.cad_tol_title),
+            subtitle = getString(R.string.cad_tol_subtitle),
             onMinus = { settingsStore.update { it.copy(cadenceToleranceRpm = it.cadenceToleranceRpm - 1) } },
             onPlus = { settingsStore.update { it.copy(cadenceToleranceRpm = it.cadenceToleranceRpm + 1) } },
         )
 
         cadMinText = addStepperRow(
             parent = configCard,
-            title = "Cadencia libre óptima (mín.)",
-            subtitle = "Límite inferior verde cuando no hay objetivo de cadencia",
+            title = getString(R.string.cad_min_title),
+            subtitle = getString(R.string.cad_min_subtitle),
             onMinus = { settingsStore.update { it.copy(cadenceGreenMin = it.cadenceGreenMin - 5) } },
             onPlus = { settingsStore.update { it.copy(cadenceGreenMin = it.cadenceGreenMin + 5) } },
         )
 
         cadMaxText = addStepperRow(
             parent = configCard,
-            title = "Cadencia libre óptima (máx.)",
-            subtitle = "Límite superior verde cuando no hay objetivo de cadencia",
+            title = getString(R.string.cad_max_title),
+            subtitle = getString(R.string.cad_max_subtitle),
             onMinus = { settingsStore.update { it.copy(cadenceGreenMax = it.cadenceGreenMax - 5) } },
             onPlus = { settingsStore.update { it.copy(cadenceGreenMax = it.cadenceGreenMax + 5) } },
             withDivider = false,
@@ -382,11 +383,9 @@ class MainActivity : ComponentActivity() {
         val helpCard = createCardContainer().apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
         }
-        helpCard.addView(sectionHeader("CÓMO AÑADIR A TUS PANTALLAS EN KAROO"))
+        helpCard.addView(sectionHeader(getString(R.string.section_setup_help)))
         helpCard.addView(TextView(this).apply {
-            text = "1. Ve a Perfiles → Páginas → Añadir Campo.\n" +
-                "2. Selecciona Karoo Cockpit → \"Karoo Cockpit\" en página completa (1 campo).\n" +
-                "3. Inicia una salida libre o carga cualquier workout nativo."
+            text = getString(R.string.setup_help_body)
             setTextColor(Color.parseColor("#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -525,9 +524,9 @@ class MainActivity : ComponentActivity() {
         }
         dialogScroll.addView(content)
 
-        val modeTitle = if (editingWorkoutGrid) "Workout" else "Salida Libre"
+        val modeTitle = getString(if (editingWorkoutGrid) R.string.tab_workout else R.string.tab_free_ride)
         content.addView(TextView(this).apply {
-            text = "Elegir campo · Slot ${slotIndex + 1} ($modeTitle)"
+            text = getString(R.string.picker_title, slotIndex + 1, modeTitle)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
@@ -545,7 +544,7 @@ class MainActivity : ComponentActivity() {
             if (metrics.isEmpty()) continue
 
             content.addView(TextView(this).apply {
-                text = category.label.uppercase()
+                text = localizedCategoryLabel(category).uppercase()
                 setTextColor(Color.parseColor("#38BDF8"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.DEFAULT_BOLD
@@ -593,16 +592,16 @@ class MainActivity : ComponentActivity() {
                     typeface = Typeface.DEFAULT_BOLD
                 })
                 leftCol.addView(TextView(this).apply {
-                    text = metric.displayName
+                    text = localizedMetricName(metric)
                     setTextColor(Color.parseColor("#9CA3AF"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 })
                 row.addView(leftCol)
 
                 val badgeText = when {
-                    isCurrent -> "✓ Actual"
-                    existingIdx >= 0 -> "⇄ Slot ${existingIdx + 1}"
-                    !editingWorkoutGrid && metric.primaryEquivalent != null -> "● Táctil"
+                    isCurrent -> getString(R.string.picker_badge_current)
+                    existingIdx >= 0 -> getString(R.string.picker_badge_swap_slot, existingIdx + 1)
+                    !editingWorkoutGrid && metric.primaryEquivalent != null -> getString(R.string.tile_badge_swappable)
                     else -> ""
                 }
                 if (badgeText.isNotEmpty()) {
@@ -625,7 +624,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val cancelBtn = Button(this).apply {
-            text = "Cancelar"
+            text = getString(R.string.btn_cancel)
             setTextColor(Color.parseColor("#CBD5E1"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
@@ -759,24 +758,35 @@ class MainActivity : ComponentActivity() {
         }
 
         scenarioValueText.text = when (selectedScenario) {
-            DemoScenario.NORMAL_RIDE -> "Normal Ride"
-            DemoScenario.POWER_WORKOUT -> "Power Workout"
-            DemoScenario.HR_WORKOUT -> "HR Workout"
-            DemoScenario.RAMP_WORKOUT -> "Ramp Warmup"
-            DemoScenario.UNTIL_LAP -> "Until LAP"
+            DemoScenario.NORMAL_RIDE -> getString(R.string.scenario_normal_ride)
+            DemoScenario.POWER_WORKOUT -> getString(R.string.scenario_power_workout)
+            DemoScenario.HR_WORKOUT -> getString(R.string.scenario_hr_workout)
+            DemoScenario.RAMP_WORKOUT -> getString(R.string.scenario_ramp_workout)
+            DemoScenario.UNTIL_LAP -> getString(R.string.scenario_until_lap)
         }
-        powerSmoothingText.text = "Potencia ${settings.powerSmoothing.shortLabel}"
+
+        powerSmoothingText.text = getString(R.string.power_smoothing_value, settings.powerSmoothing.shortLabel)
         val activePreset = matchingPreset(settings)
-        presetValueText.text = activePreset?.displayName ?: "Personalizado"
-        presetDescText.text = activePreset?.description ?: "Configuración propia — usá ◀ ▶ para probar un preset"
+        presetValueText.text = if (activePreset != null) {
+            localizedPresetName(activePreset)
+        } else {
+            getString(R.string.preset_custom)
+        }
+        presetDescText.text = if (activePreset != null) {
+            localizedPresetDesc(activePreset)
+        } else {
+            getString(R.string.preset_custom_desc)
+        }
 
         normalPrimaryText.text = when (settings.defaultNormalPrimary) {
-            NormalPrimaryMetric.POWER -> "Potencia ${settings.powerSmoothing.shortLabel} (W)"
-            NormalPrimaryMetric.HEART_RATE -> "Frec. Cardíaca (bpm)"
-            NormalPrimaryMetric.CADENCE -> "Cadencia 3s (rpm)"
-            NormalPrimaryMetric.SPEED -> "Velocidad (km/h)"
+            NormalPrimaryMetric.POWER -> getString(R.string.primary_power_smoothed, settings.powerSmoothing.shortLabel)
+            NormalPrimaryMetric.HEART_RATE -> getString(R.string.primary_heart_rate)
+            NormalPrimaryMetric.CADENCE -> getString(R.string.primary_cadence_3s)
+            NormalPrimaryMetric.SPEED -> getString(R.string.primary_speed)
         }
-        tapToFocusText.text = if (settings.tapToFocusEnabled) "Activado (Tap)" else "Desactivado"
+        tapToFocusText.text = getString(
+            if (settings.tapToFocusEnabled) R.string.tap_to_focus_enabled else R.string.tap_to_focus_disabled,
+        )
 
         styleTabButton(tabNormalBtn, active = !editingWorkoutGrid)
         styleTabButton(tabWorkoutBtn, active = editingWorkoutGrid)
@@ -786,19 +796,20 @@ class MainActivity : ComponentActivity() {
                 smoothing = settings.powerSmoothing,
                 showSwappable = false,
             )
-            resetTilesBtn.text = "Restaurar Workout por defecto"
+            resetTilesBtn.text = getString(R.string.btn_reset_workout)
         } else {
             tileReorderGrid.setTiles(
                 newTiles = CockpitSettings.resolveNormalHomeSlots(settings.defaultNormalPrimary, settings.normalTileOrder),
                 smoothing = settings.powerSmoothing,
                 showSwappable = true,
             )
-            resetTilesBtn.text = "Restaurar Salida Libre por defecto"
+            resetTilesBtn.text = getString(R.string.btn_reset_normal)
         }
+
         themeValueText.text = when (settings.themePreference) {
-            ThemePreference.AUTO -> "Auto (Sistema)"
-            ThemePreference.LIGHT -> "Claro (Día)"
-            ThemePreference.DARK -> "Oscuro (Noche)"
+            ThemePreference.AUTO -> getString(R.string.theme_auto)
+            ThemePreference.LIGHT -> getString(R.string.theme_light)
+            ThemePreference.DARK -> getString(R.string.theme_dark)
         }
         powerTolText.text = "±${settings.powerToleranceWatts} W"
         hrTolText.text = "±${settings.hrToleranceBpm} bpm"
@@ -806,6 +817,82 @@ class MainActivity : ComponentActivity() {
         cadMinText.text = "${settings.cadenceGreenMin} rpm"
         cadMaxText.text = "${settings.cadenceGreenMax} rpm"
     }
+
+    private fun localizedPresetName(preset: CockpitPreset): String = getString(
+        when (preset) {
+            CockpitPreset.CLASSIC_LAPS -> R.string.preset_classic_name
+            CockpitPreset.FREE_RIDE -> R.string.preset_free_ride_name
+            CockpitPreset.CLIMBING -> R.string.preset_climbing_name
+            CockpitPreset.INDOOR -> R.string.preset_indoor_name
+            CockpitPreset.HR_ENDURANCE -> R.string.preset_hr_endurance_name
+        },
+    )
+
+    private fun localizedPresetDesc(preset: CockpitPreset): String = getString(
+        when (preset) {
+            CockpitPreset.CLASSIC_LAPS -> R.string.preset_classic_desc
+            CockpitPreset.FREE_RIDE -> R.string.preset_free_ride_desc
+            CockpitPreset.CLIMBING -> R.string.preset_climbing_desc
+            CockpitPreset.INDOOR -> R.string.preset_indoor_desc
+            CockpitPreset.HR_ENDURANCE -> R.string.preset_hr_endurance_desc
+        },
+    )
+
+    private fun localizedCategoryLabel(category: TileCategory): String = getString(
+        when (category) {
+            TileCategory.POWER -> R.string.cat_power
+            TileCategory.HR_CADENCE -> R.string.cat_hr_cadence
+            TileCategory.SPEED_DISTANCE -> R.string.cat_speed_distance
+            TileCategory.TIME -> R.string.cat_time
+            TileCategory.CLIMBING -> R.string.cat_climbing
+            TileCategory.LAP -> R.string.cat_lap
+            TileCategory.WORKOUT -> R.string.cat_workout
+            TileCategory.DEVICE -> R.string.cat_device
+        },
+    )
+
+    private fun localizedMetricName(metric: TileMetric): String = getString(
+        when (metric) {
+            TileMetric.POWER -> R.string.metric_power
+            TileMetric.POWER_1S -> R.string.metric_power_1s
+            TileMetric.POWER_3S -> R.string.metric_power_3s
+            TileMetric.POWER_5S -> R.string.metric_power_5s
+            TileMetric.POWER_10S -> R.string.metric_power_10s
+            TileMetric.POWER_30S -> R.string.metric_power_30s
+            TileMetric.AVG_POWER -> R.string.metric_avg_power
+            TileMetric.NP -> R.string.metric_np
+            TileMetric.W_PER_KG -> R.string.metric_w_per_kg
+            TileMetric.PERCENT_FTP -> R.string.metric_percent_ftp
+            TileMetric.IF -> R.string.metric_if
+            TileMetric.TSS -> R.string.metric_tss
+            TileMetric.ENERGY_KJ -> R.string.metric_energy_kj
+            TileMetric.HEART_RATE -> R.string.metric_heart_rate
+            TileMetric.AVG_HR -> R.string.metric_avg_hr
+            TileMetric.PERCENT_MAX_HR -> R.string.metric_percent_max_hr
+            TileMetric.CADENCE -> R.string.metric_cadence
+            TileMetric.AVG_CADENCE -> R.string.metric_avg_cadence
+            TileMetric.SPEED -> R.string.metric_speed
+            TileMetric.AVG_SPEED -> R.string.metric_avg_speed
+            TileMetric.DISTANCE -> R.string.metric_distance
+            TileMetric.DIST_REMAINING -> R.string.metric_dist_remaining
+            TileMetric.RIDE_TIME -> R.string.metric_ride_time
+            TileMetric.ELAPSED_TIME -> R.string.metric_elapsed_time
+            TileMetric.CLOCK_TIME -> R.string.metric_clock_time
+            TileMetric.GRADE -> R.string.metric_grade
+            TileMetric.ELEVATION_GAIN -> R.string.metric_elevation_gain
+            TileMetric.ALTITUDE -> R.string.metric_altitude
+            TileMetric.VAM -> R.string.metric_vam
+            TileMetric.LAP_AVG_POWER -> R.string.metric_lap_avg_power
+            TileMetric.LAP_NP -> R.string.metric_lap_np
+            TileMetric.LAP_TIME -> R.string.metric_lap_time
+            TileMetric.LAP_AVG_HR -> R.string.metric_lap_avg_hr
+            TileMetric.LAP_DISTANCE -> R.string.metric_lap_distance
+            TileMetric.WORKOUT_STEP_AVG -> R.string.metric_workout_step_avg
+            TileMetric.WORKOUT_REMAINING -> R.string.metric_workout_remaining
+            TileMetric.BATTERY -> R.string.metric_battery
+            TileMetric.TEMPERATURE -> R.string.metric_temperature
+        },
+    )
 
     private fun createCardContainer(): LinearLayout {
         return LinearLayout(this).apply {

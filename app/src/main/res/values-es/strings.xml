@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Karoo Cockpit</string>
+    <string name="extension_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_desc">Cockpit a pantalla completa para salidas libres y workouts nativos</string>
+
+    <!-- Header -->
+    <string name="settings_title">KAROO COCKPIT</string>
+    <string name="settings_subtitle">Pantalla principal para salidas libres y workouts nativos</string>
+
+    <!-- Preview card -->
+    <string name="section_preview">VISTA PREVIA</string>
+    <string name="preview_scenario_title">Escenario de vista previa</string>
+    <string name="preview_scenario_subtitle">Cambia el modo para inspeccionar diales y tarjetas</string>
+    <string name="preview_tap_hint">Tocá cualquier tarjeta con punto azul en la vista previa para probar el intercambio</string>
+    <string name="scenario_normal_ride">Salida Libre</string>
+    <string name="scenario_power_workout">Workout Potencia</string>
+    <string name="scenario_hr_workout">Workout Pulso</string>
+    <string name="scenario_ramp_workout">Rampa Calentamiento</string>
+    <string name="scenario_until_lap">Hasta LAP</string>
+
+    <!-- Dial, presets & tiles card -->
+    <string name="section_normal_mode">DIAL, PRESETS Y TARJETAS</string>
+    <string name="power_smoothing_title">Suavizado de potencia</string>
+    <string name="power_smoothing_subtitle">Aplica al dial en salida libre y workout (1s, 3s, 5s, 10s, 30s)</string>
+    <string name="power_smoothing_value">Potencia %1$s</string>
+
+    <string name="preset_title">Preset rápido (Salida Libre)</string>
+    <string name="preset_subtitle">Aplica dial + 6 tarjetas pensadas para cada tipo de salida</string>
+    <string name="preset_custom">Personalizado</string>
+    <string name="preset_custom_desc">Configuración propia — usá ◀ ▶ para probar un preset</string>
+
+    <string name="preset_classic_name">Clásico / Laps</string>
+    <string name="preset_classic_desc">Potencia + métricas de vuelta (configuración original)</string>
+    <string name="preset_free_ride_name">Salida Libre</string>
+    <string name="preset_free_ride_desc">Sin datos de lap: promedio, distancia y tiempo de salida</string>
+    <string name="preset_climbing_name">Escalada</string>
+    <string name="preset_climbing_desc">W/kg, pendiente, VAM y desnivel acumulado</string>
+    <string name="preset_indoor_name">Indoor / Rodillo</string>
+    <string name="preset_indoor_desc">Sin GPS: W/kg, cadencia, pulso, NP, TSS y tiempo</string>
+    <string name="preset_hr_endurance_name">Sin Potenciómetro</string>
+    <string name="preset_hr_endurance_desc">Dial de pulso con cadencia, pendiente, distancia y velocidad</string>
+
+    <string name="normal_primary_title">Métrica principal por defecto</string>
+    <string name="normal_primary_subtitle">Solo aplica en salida libre; en workout siempre manda el objetivo del paso</string>
+    <string name="primary_power_smoothed">Potencia %1$s (W)</string>
+    <string name="primary_heart_rate">Frec. Cardíaca (bpm)</string>
+    <string name="primary_cadence_3s">Cadencia 3s (rpm)</string>
+    <string name="primary_speed">Velocidad (km/h)</string>
+
+    <string name="tap_to_focus_title">Intercambio táctil en pantalla</string>
+    <string name="tap_to_focus_subtitle">Toca Velocidad, Cadencia, HR o Potencia para subirla al dial (conservando su lugar)</string>
+    <string name="tap_to_focus_enabled">Activado (Tap)</string>
+    <string name="tap_to_focus_disabled">Desactivado</string>
+
+    <string name="tile_customize_title">Personalizar las 6 tarjetas</string>
+    <string name="tab_free_ride">Salida Libre</string>
+    <string name="tab_workout">Workout</string>
+    <string name="tile_grid_hint">Tocá una tarjeta para cambiar su campo · Mantené presionada para arrastrar y reordenar</string>
+    <string name="tile_badge_swappable">● Táctil</string>
+    <string name="tile_badge_change">Cambiar</string>
+    <string name="btn_reset_normal">Restaurar Salida Libre por defecto</string>
+    <string name="btn_reset_workout">Restaurar Workout por defecto</string>
+
+    <!-- Metric picker dialog -->
+    <string name="picker_title">Elegir campo · Slot %1$d (%2$s)</string>
+    <string name="picker_badge_current">✓ Actual</string>
+    <string name="picker_badge_swap_slot">⇄ Slot %1$d</string>
+    <string name="btn_cancel">Cancelar</string>
+
+    <!-- Categories -->
+    <string name="cat_power">Potencia</string>
+    <string name="cat_hr_cadence">Pulso y Cadencia</string>
+    <string name="cat_speed_distance">Velocidad y Distancia</string>
+    <string name="cat_time">Tiempo</string>
+    <string name="cat_climbing">Subida y Terreno</string>
+    <string name="cat_lap">Vuelta (Lap)</string>
+    <string name="cat_workout">Workout</string>
+    <string name="cat_device">Dispositivo y Entorno</string>
+
+    <!-- Metrics -->
+    <string name="metric_power">Potencia (suavizado del dial)</string>
+    <string name="metric_power_1s">Potencia 1s (instantánea)</string>
+    <string name="metric_power_3s">Potencia 3s</string>
+    <string name="metric_power_5s">Potencia 5s</string>
+    <string name="metric_power_10s">Potencia 10s</string>
+    <string name="metric_power_30s">Potencia 30s</string>
+    <string name="metric_avg_power">Potencia promedio (salida)</string>
+    <string name="metric_np">Potencia normalizada (salida)</string>
+    <string name="metric_w_per_kg">Vatios por kilo (W/kg)</string>
+    <string name="metric_percent_ftp" formatted="false">Porcentaje de FTP (%FTP)</string>
+    <string name="metric_if">Intensity Factor (IF)</string>
+    <string name="metric_tss">Training Stress Score (TSS)</string>
+    <string name="metric_energy_kj">Trabajo total (kJ)</string>
+    <string name="metric_heart_rate">Frecuencia cardíaca</string>
+    <string name="metric_avg_hr">Pulso promedio (salida)</string>
+    <string name="metric_percent_max_hr" formatted="false">% Pulso máximo</string>
+    <string name="metric_cadence">Cadencia 3s</string>
+    <string name="metric_avg_cadence">Cadencia promedio (salida)</string>
+    <string name="metric_speed">Velocidad actual</string>
+    <string name="metric_avg_speed">Velocidad promedio (salida)</string>
+    <string name="metric_distance">Distancia recorrida</string>
+    <string name="metric_dist_remaining">Distancia restante (ruta)</string>
+    <string name="metric_ride_time">Tiempo en movimiento</string>
+    <string name="metric_elapsed_time">Tiempo transcurrido total</string>
+    <string name="metric_clock_time">Hora actual</string>
+    <string name="metric_grade" formatted="false">Pendiente (%)</string>
+    <string name="metric_elevation_gain">Desnivel positivo</string>
+    <string name="metric_altitude">Altitud</string>
+    <string name="metric_vam">Velocidad ascensional (VAM)</string>
+    <string name="metric_lap_avg_power">Potencia prom. vuelta</string>
+    <string name="metric_lap_np">NP vuelta</string>
+    <string name="metric_lap_time">Tiempo de vuelta</string>
+    <string name="metric_lap_avg_hr">Pulso prom. vuelta</string>
+    <string name="metric_lap_distance">Distancia de vuelta</string>
+    <string name="metric_workout_step_avg">Promedio del paso (Pot/HR)</string>
+    <string name="metric_workout_remaining">Tiempo restante workout</string>
+    <string name="metric_battery" formatted="false">Batería Karoo (%)</string>
+    <string name="metric_temperature">Temperatura</string>
+
+    <!-- Extension settings card -->
+    <string name="section_extension_settings">CONFIGURACIÓN DE LA EXTENSIÓN</string>
+    <string name="theme_title">Tema de color</string>
+    <string name="theme_subtitle">Auto sigue el modo Día/Noche configurado en Karoo OS</string>
+    <string name="theme_auto">Auto (Sistema)</string>
+    <string name="theme_light">Claro (Día)</string>
+    <string name="theme_dark">Oscuro (Noche)</string>
+
+    <string name="power_tol_title">Tolerancia de potencia</string>
+    <string name="power_tol_subtitle">Margen +/- cuando el paso define un valor único (ej. 225W)</string>
+    <string name="hr_tol_title">Tolerancia de frecuencia cardíaca</string>
+    <string name="hr_tol_subtitle">Margen +/- en workouts guiados por pulso (bpm)</string>
+    <string name="cad_tol_title">Tolerancia de cadencia target</string>
+    <string name="cad_tol_subtitle">Margen +/- cuando el workout prescribe cadencia objetivo</string>
+    <string name="cad_min_title">Cadencia libre óptima (mín.)</string>
+    <string name="cad_min_subtitle">Límite inferior verde cuando no hay objetivo de cadencia</string>
+    <string name="cad_max_title">Cadencia libre óptima (máx.)</string>
+    <string name="cad_max_subtitle">Límite superior verde cuando no hay objetivo de cadencia</string>
+
+    <!-- Setup help card -->
+    <string name="section_setup_help">CÓMO AÑADIR A TUS PANTALLAS EN KAROO</string>
+    <string name="setup_help_body">1. Ve a Perfiles → Páginas → Añadir Campo.\n2. Selecciona Karoo Cockpit → "Karoo Cockpit" en página completa (1 campo).\n3. Inicia una salida libre o carga cualquier workout nativo.</string>
+</resources>

@@ -15,6 +15,7 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.karoocockpit.R
 import com.karoocockpit.domain.PowerSmoothing
 import com.karoocockpit.domain.TileMetric
 import kotlin.math.hypot
@@ -142,7 +143,9 @@ class NormalTileReorderGrid(
 
         val isSwappable = showSwappableBadges && metric.primaryEquivalent != null
         container.addView(TextView(context).apply {
-            text = if (isSwappable) "● Táctil" else "Cambiar"
+            text = context.getString(
+                if (isSwappable) R.string.tile_badge_swappable else R.string.tile_badge_change,
+            )
             setTextColor(if (isSwappable) Color.parseColor("#38BDF8") else Color.parseColor("#94A3B8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = Typeface.DEFAULT_BOLD
