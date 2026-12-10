@@ -4,4 +4,62 @@
     <string name="extension_name">Karoo Cockpit</string>
     <string name="datatype_cockpit_name">Karoo Cockpit</string>
     <string name="datatype_cockpit_desc">Fullscreen cockpit for free rides and structured native workouts</string>
+
+    <!-- Header -->
+    <string name="settings_title">KAROO COCKPIT</string>
+    <string name="settings_subtitle">Main ride screen for free rides and native workouts</string>
+
+    <!-- Preview card -->
+    <string name="section_preview">PREVIEW</string>
+    <string name="preview_scenario_title">Preview scenario</string>
+    <string name="preview_scenario_subtitle">Switch modes to inspect dials and tiles</string>
+    <string name="preview_tap_hint">Tap any tile with a blue dot in the preview to test tap-to-focus</string>
+    <string name="scenario_normal_ride">Normal Ride</string>
+    <string name="scenario_power_workout">Power Workout</string>
+    <string name="scenario_hr_workout">HR Workout</string>
+    <string name="scenario_ramp_workout">Ramp Warmup</string>
+    <string name="scenario_until_lap">Until LAP</string>
+
+    <!-- Normal mode dial & tiles card -->
+    <string name="section_normal_mode">FREE RIDE — DIAL &amp; TILES</string>
+    <string name="normal_primary_title">Default primary metric</string>
+    <string name="normal_primary_subtitle">Applies to free rides only; workouts always follow the step target</string>
+    <string name="primary_power_3s">3s Power (W)</string>
+    <string name="primary_heart_rate">Heart Rate (bpm)</string>
+    <string name="primary_cadence_3s">3s Cadence (rpm)</string>
+    <string name="primary_speed">Speed (km/h)</string>
+
+    <string name="tap_to_focus_title">On-ride tap-to-focus</string>
+    <string name="tap_to_focus_subtitle">Tap Speed, Cadence, HR, or Power to promote it to the dial (keeping its slot)</string>
+    <string name="tap_to_focus_enabled">Enabled (Tap)</string>
+    <string name="tap_to_focus_disabled">Disabled</string>
+
+    <string name="tile_order_title">6-tile layout order</string>
+    <string name="tile_order_subtitle">Press and hold a tile, drag it to another slot, and release</string>
+    <string name="tile_badge_swappable">● Tap</string>
+    <string name="tile_badge_fixed">Fixed</string>
+    <string name="btn_reset_order">Reset default order</string>
+
+    <!-- Extension settings card -->
+    <string name="section_extension_settings">EXTENSION SETTINGS</string>
+    <string name="theme_title">Color theme</string>
+    <string name="theme_subtitle">Auto follows the Day/Night mode configured in Karoo OS</string>
+    <string name="theme_auto">Auto (System)</string>
+    <string name="theme_light">Light (Day)</string>
+    <string name="theme_dark">Dark (Night)</string>
+
+    <string name="power_tol_title">Power tolerance</string>
+    <string name="power_tol_subtitle">+/- margin when a workout step defines a single target (e.g. 225W)</string>
+    <string name="hr_tol_title">Heart rate tolerance</string>
+    <string name="hr_tol_subtitle">+/- margin for heart-rate targeted workouts (bpm)</string>
+    <string name="cad_tol_title">Target cadence tolerance</string>
+    <string name="cad_tol_subtitle">+/- margin when a workout prescribes a cadence target</string>
+    <string name="cad_min_title">Free-ride optimal cadence (min)</string>
+    <string name="cad_min_subtitle">Lower green threshold when no cadence target is active</string>
+    <string name="cad_max_title">Free-ride optimal cadence (max)</string>
+    <string name="cad_max_subtitle">Upper green threshold when no cadence target is active</string>
+
+    <!-- Setup help card -->
+    <string name="section_setup_help">HOW TO ADD TO YOUR KAROO PAGES</string>
+    <string name="setup_help_body">1. Go to Profiles → Pages → Add Field.\n2. Select Karoo Cockpit → "Karoo Cockpit" in a 1-field fullscreen layout.\n3. Start a free ride or load any native workout.</string>
 </resources>

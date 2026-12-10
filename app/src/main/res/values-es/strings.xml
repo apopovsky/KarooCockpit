@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Karoo Cockpit</string>
+    <string name="extension_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_name">Karoo Cockpit</string>
+    <string name="datatype_cockpit_desc">Cockpit a pantalla completa para salidas libres y workouts nativos</string>
+
+    <!-- Header -->
+    <string name="settings_title">KAROO COCKPIT</string>
+    <string name="settings_subtitle">Pantalla principal para salidas libres y workouts nativos</string>
+
+    <!-- Preview card -->
+    <string name="section_preview">VISTA PREVIA</string>
+    <string name="preview_scenario_title">Escenario de vista previa</string>
+    <string name="preview_scenario_subtitle">Cambia el modo para inspeccionar diales y tarjetas</string>
+    <string name="preview_tap_hint">Tocá cualquier tarjeta con punto azul en la vista previa para probar el intercambio</string>
+    <string name="scenario_normal_ride">Salida Libre</string>
+    <string name="scenario_power_workout">Workout Potencia</string>
+    <string name="scenario_hr_workout">Workout Pulso</string>
+    <string name="scenario_ramp_workout">Rampa Calentamiento</string>
+    <string name="scenario_until_lap">Hasta LAP</string>
+
+    <!-- Normal mode dial & tiles card -->
+    <string name="section_normal_mode">MODO NORMAL — DIAL Y TARJETAS</string>
+    <string name="normal_primary_title">Métrica principal por defecto</string>
+    <string name="normal_primary_subtitle">Solo aplica en salida libre; en workout siempre manda el objetivo del paso</string>
+    <string name="primary_power_3s">Potencia 3s (W)</string>
+    <string name="primary_heart_rate">Frec. Cardíaca (bpm)</string>
+    <string name="primary_cadence_3s">Cadencia 3s (rpm)</string>
+    <string name="primary_speed">Velocidad (km/h)</string>
+
+    <string name="tap_to_focus_title">Intercambio táctil en pantalla</string>
+    <string name="tap_to_focus_subtitle">Toca Velocidad, Cadencia, HR o Potencia para subirla al dial (conservando su lugar)</string>
+    <string name="tap_to_focus_enabled">Activado (Tap)</string>
+    <string name="tap_to_focus_disabled">Desactivado</string>
+
+    <string name="tile_order_title">Orden de las 6 tarjetas</string>
+    <string name="tile_order_subtitle">Mantené presionada una tarjeta, arrastrala a otra posición y soltala</string>
+    <string name="tile_badge_swappable">● Táctil</string>
+    <string name="tile_badge_fixed">Fijo</string>
+    <string name="btn_reset_order">Restaurar orden por defecto</string>
+
+    <!-- Extension settings card -->
+    <string name="section_extension_settings">CONFIGURACIÓN DE LA EXTENSIÓN</string>
+    <string name="theme_title">Tema de color</string>
+    <string name="theme_subtitle">Auto sigue el modo Día/Noche configurado en Karoo OS</string>
+    <string name="theme_auto">Auto (Sistema)</string>
+    <string name="theme_light">Claro (Día)</string>
+    <string name="theme_dark">Oscuro (Noche)</string>
+
+    <string name="power_tol_title">Tolerancia de potencia</string>
+    <string name="power_tol_subtitle">Margen +/- cuando el paso define un valor único (ej. 225W)</string>
+    <string name="hr_tol_title">Tolerancia de frecuencia cardíaca</string>
+    <string name="hr_tol_subtitle">Margen +/- en workouts guiados por pulso (bpm)</string>
+    <string name="cad_tol_title">Tolerancia de cadencia target</string>
+    <string name="cad_tol_subtitle">Margen +/- cuando el workout prescribe cadencia objetivo</string>
+    <string name="cad_min_title">Cadencia libre óptima (mín.)</string>
+    <string name="cad_min_subtitle">Límite inferior verde cuando no hay objetivo de cadencia</string>
+    <string name="cad_max_title">Cadencia libre óptima (máx.)</string>
+    <string name="cad_max_subtitle">Límite superior verde cuando no hay objetivo de cadencia</string>
+
+    <!-- Setup help card -->
+    <string name="section_setup_help">CÓMO AÑADIR A TUS PANTALLAS EN KAROO</string>
+    <string name="setup_help_body">1. Ve a Perfiles → Páginas → Añadir Campo.\n2. Selecciona Karoo Cockpit → "Karoo Cockpit" en página completa (1 campo).\n3. Inicia una salida libre o carga cualquier workout nativo.</string>
+</resources>
