@@ -5,6 +5,7 @@ import com.karoocockpit.domain.CockpitSettings
 import com.karoocockpit.domain.MetricZoneResolver
 import com.karoocockpit.domain.NormalPrimaryMetric
 import com.karoocockpit.domain.PowerSmoothing
+import com.karoocockpit.domain.ShortSmoothing
 import com.karoocockpit.domain.ThemePreference
 import com.karoocockpit.domain.TileMetric
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,12 +28,18 @@ class CockpitSettingsStore private constructor(context: Context) {
             configuredOrder = raw.normalTileOrder,
         )
         val normalizedWorkoutOrder = CockpitSettings.resolveWorkoutSlots(raw.workoutTileOrder)
+        val clampedWorkoutSmoothing = if (raw.workoutPowerSmoothing in PowerSmoothing.WORKOUT_OPTIONS) {
+            raw.workoutPowerSmoothing
+        } else {
+            PowerSmoothing.S3
+        }
         val next = raw.copy(
             powerToleranceWatts = raw.powerToleranceWatts.coerceIn(5, 30),
             hrToleranceBpm = raw.hrToleranceBpm.coerceIn(2, 15),
             cadenceToleranceRpm = raw.cadenceToleranceRpm.coerceIn(2, 15),
             cadenceGreenMin = clampedMin,
             cadenceGreenMax = clampedMax,
+            workoutPowerSmoothing = clampedWorkoutSmoothing,
             normalTileOrder = normalizedNormalOrder,
             workoutTileOrder = normalizedWorkoutOrder,
         )
@@ -45,6 +52,9 @@ class CockpitSettingsStore private constructor(context: Context) {
             .putInt(KEY_CADENCE_MAX, next.cadenceGreenMax)
             .putString(KEY_THEME, next.themePreference.name)
             .putString(KEY_POWER_SMOOTHING, next.powerSmoothing.name)
+            .putString(KEY_WORKOUT_POWER_SMOOTHING, next.workoutPowerSmoothing.name)
+            .putString(KEY_CADENCE_SMOOTHING, next.cadenceSmoothing.name)
+            .putString(KEY_SPEED_SMOOTHING, next.speedSmoothing.name)
             .putString(KEY_DEFAULT_NORMAL_PRIMARY, next.defaultNormalPrimary.name)
             .putString(KEY_NORMAL_TILE_ORDER, next.normalTileOrder.joinToString(",") { it.name })
             .putString(KEY_WORKOUT_TILE_ORDER, next.workoutTileOrder.joinToString(",") { it.name })
@@ -58,9 +68,21 @@ class CockpitSettingsStore private constructor(context: Context) {
         val theme = prefs.getString(KEY_THEME, ThemePreference.AUTO.name)
             ?.let { runCatching { ThemePreference.valueOf(it) }.getOrNull() }
             ?: ThemePreference.AUTO
-        val smoothing = prefs.getString(KEY_POWER_SMOOTHING, PowerSmoothing.S3.name)
-            ?.let { runCatching { PowerSmoothing.valueOf(it) }.getOrNull() }
-            ?: PowerSmoothing.S3
+        val smoothing = parsePowerSmoothing(prefs.getString(KEY_POWER_SMOOTHING, PowerSmoothing.S3.name))
+        val rawWorkoutSmoothing = prefs.getString(KEY_WORKOUT_POWER_SMOOTHING, null)
+            ?.let { parsePowerSmoothing(it) }
+            ?: if (smoothing in PowerSmoothing.WORKOUT_OPTIONS) smoothing else PowerSmoothing.S3
+        val workoutSmoothing = if (rawWorkoutSmoothing in PowerSmoothing.WORKOUT_OPTIONS) {
+            rawWorkoutSmoothing
+        } else {
+            PowerSmoothing.S3
+        }
+        val cadenceSmoothing = prefs.getString(KEY_CADENCE_SMOOTHING, ShortSmoothing.S3.name)
+            ?.let { runCatching { ShortSmoothing.valueOf(it) }.getOrNull() }
+            ?: ShortSmoothing.S3
+        val speedSmoothing = prefs.getString(KEY_SPEED_SMOOTHING, ShortSmoothing.S0.name)
+            ?.let { runCatching { ShortSmoothing.valueOf(it) }.getOrNull() }
+            ?: ShortSmoothing.S0
         val cadMin = prefs.getInt(KEY_CADENCE_MIN, MetricZoneResolver.DEFAULT_CADENCE_GREEN_MIN).coerceIn(50, 110)
         val cadMax = prefs.getInt(KEY_CADENCE_MAX, MetricZoneResolver.DEFAULT_CADENCE_GREEN_MAX).coerceIn(cadMin, 120)
         val defaultPrimary = prefs.getString(KEY_DEFAULT_NORMAL_PRIMARY, NormalPrimaryMetric.POWER.name)
@@ -94,6 +116,9 @@ class CockpitSettingsStore private constructor(context: Context) {
             cadenceGreenMax = cadMax,
             themePreference = theme,
             powerSmoothing = smoothing,
+            workoutPowerSmoothing = workoutSmoothing,
+            cadenceSmoothing = cadenceSmoothing,
+            speedSmoothing = speedSmoothing,
             defaultNormalPrimary = defaultPrimary,
             normalTileOrder = normalizedNormalOrder,
             workoutTileOrder = normalizedWorkoutOrder,
@@ -101,9 +126,14 @@ class CockpitSettingsStore private constructor(context: Context) {
         )
     }
 
+    private fun parsePowerSmoothing(raw: String?): PowerSmoothing {
+        if (raw == "S1") return PowerSmoothing.S0
+        return raw?.let { runCatching { PowerSmoothing.valueOf(it) }.getOrNull() } ?: PowerSmoothing.S3
+    }
+
     companion object {
         private const val PREFS_NAME = "karoo_cockpit_prefs"
-        private const val CURRENT_SCHEMA_VERSION = 2
+        private const val CURRENT_SCHEMA_VERSION = 3
         private const val KEY_SCHEMA_VERSION = "settings_schema_version"
         private const val KEY_POWER_TOL_W = "power_tolerance_w"
         private const val KEY_HR_TOL_BPM = "hr_tolerance_bpm"
@@ -112,6 +142,9 @@ class CockpitSettingsStore private constructor(context: Context) {
         private const val KEY_CADENCE_MAX = "cadence_green_max"
         private const val KEY_THEME = "theme_preference"
         private const val KEY_POWER_SMOOTHING = "power_smoothing"
+        private const val KEY_WORKOUT_POWER_SMOOTHING = "workout_power_smoothing"
+        private const val KEY_CADENCE_SMOOTHING = "cadence_smoothing"
+        private const val KEY_SPEED_SMOOTHING = "speed_smoothing"
         private const val KEY_DEFAULT_NORMAL_PRIMARY = "default_normal_primary"
         private const val KEY_NORMAL_TILE_ORDER = "normal_tile_order"
         private const val KEY_WORKOUT_TILE_ORDER = "workout_tile_order"

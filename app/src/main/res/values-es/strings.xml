@@ -22,9 +22,11 @@
 
     <!-- Dial, presets & tiles card -->
     <string name="section_normal_mode">DIAL, PRESETS Y TARJETAS</string>
-    <string name="power_smoothing_title">Suavizado de potencia</string>
-    <string name="power_smoothing_subtitle">Aplica al dial en salida libre y workout (1s, 3s, 5s, 10s, 30s)</string>
-    <string name="power_smoothing_value">Potencia %1$s</string>
+    <string name="smoothing_label">SUAVIZADO</string>
+    <string name="smoothing_desc_instant">Instantánea (sin suavizado)</string>
+    <string name="smoothing_desc_rolling">Promedio móvil de %1$s</string>
+    <string name="workout_power_smoothing_title">Suavizado de potencia (Workout)</string>
+    <string name="workout_power_smoothing_subtitle">Promedio móvil usado por el dial de potencia en workouts</string>
 
     <string name="preset_title">Preset rápido (Salida Libre)</string>
     <string name="preset_subtitle">Aplica dial + 6 tarjetas pensadas para cada tipo de salida</string>
@@ -44,10 +46,13 @@
 
     <string name="normal_primary_title">Métrica principal por defecto</string>
     <string name="normal_primary_subtitle">Solo aplica en salida libre; en workout siempre manda el objetivo del paso</string>
+    <string name="primary_power_instant">Potencia (W)</string>
     <string name="primary_power_smoothed">Potencia %1$s (W)</string>
     <string name="primary_heart_rate">Frec. Cardíaca (bpm)</string>
-    <string name="primary_cadence_3s">Cadencia 3s (rpm)</string>
-    <string name="primary_speed">Velocidad (km/h)</string>
+    <string name="primary_cadence_instant">Cadencia (rpm)</string>
+    <string name="primary_cadence_smoothed">Cadencia %1$s (rpm)</string>
+    <string name="primary_speed_instant">Velocidad (km/h)</string>
+    <string name="primary_speed_smoothed">Velocidad %1$s (km/h)</string>
 
     <string name="tap_to_focus_title">Intercambio táctil en pantalla</string>
     <string name="tap_to_focus_subtitle">Toca Velocidad, Cadencia, HR o Potencia para subirla al dial (conservando su lugar)</string>
@@ -67,6 +72,7 @@
     <string name="picker_title">Elegir campo · Slot %1$d (%2$s)</string>
     <string name="picker_badge_current">✓ Actual</string>
     <string name="picker_badge_swap_slot">⇄ Slot %1$d</string>
+    <string name="picker_select_btn">Elegir</string>
     <string name="btn_cancel">Cancelar</string>
 
     <!-- Categories -->
@@ -80,12 +86,14 @@
     <string name="cat_device">Dispositivo y Entorno</string>
 
     <!-- Metrics -->
-    <string name="metric_power">Potencia (suavizado del dial)</string>
-    <string name="metric_power_1s">Potencia 1s (instantánea)</string>
+    <string name="metric_power">Potencia</string>
+    <string name="metric_power_1s">Potencia instantánea (0s)</string>
     <string name="metric_power_3s">Potencia 3s</string>
     <string name="metric_power_5s">Potencia 5s</string>
     <string name="metric_power_10s">Potencia 10s</string>
     <string name="metric_power_30s">Potencia 30s</string>
+    <string name="metric_power_20m">Potencia 20m</string>
+    <string name="metric_power_1hr">Potencia 1hr</string>
     <string name="metric_avg_power">Potencia promedio (salida)</string>
     <string name="metric_np">Potencia normalizada (salida)</string>
     <string name="metric_w_per_kg">Vatios por kilo (W/kg)</string>
@@ -96,9 +104,9 @@
     <string name="metric_heart_rate">Frecuencia cardíaca</string>
     <string name="metric_avg_hr">Pulso promedio (salida)</string>
     <string name="metric_percent_max_hr" formatted="false">% Pulso máximo</string>
-    <string name="metric_cadence">Cadencia 3s</string>
+    <string name="metric_cadence">Cadencia</string>
     <string name="metric_avg_cadence">Cadencia promedio (salida)</string>
-    <string name="metric_speed">Velocidad actual</string>
+    <string name="metric_speed">Velocidad</string>
     <string name="metric_avg_speed">Velocidad promedio (salida)</string>
     <string name="metric_distance">Distancia recorrida</string>
     <string name="metric_dist_remaining">Distancia restante (ruta)</string>

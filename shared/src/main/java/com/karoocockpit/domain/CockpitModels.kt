@@ -39,11 +39,41 @@ enum class PowerSmoothing(
     val dialLabel: String,
     val tileLabel: String,
 ) {
-    S1("1s", "1S POWER", "PWR 1S"),
+    S0("0s", "POWER", "PWR"),
     S3("3s", "3S POWER", "PWR 3S"),
     S5("5s", "5S POWER", "PWR 5S"),
     S10("10s", "10S POWER", "PWR 10S"),
     S30("30s", "30S POWER", "PWR 30S"),
+    M20("20m", "20M POWER", "PWR 20M"),
+    H1("1hr", "1HR POWER", "PWR 1HR"),
+    ;
+
+    fun toFixedTileMetric(): TileMetric = when (this) {
+        S0 -> TileMetric.POWER_1S
+        S3 -> TileMetric.POWER_3S
+        S5 -> TileMetric.POWER_5S
+        S10 -> TileMetric.POWER_10S
+        S30 -> TileMetric.POWER_30S
+        M20 -> TileMetric.POWER_20M
+        H1 -> TileMetric.POWER_1HR
+    }
+
+    companion object {
+        val WORKOUT_OPTIONS: List<PowerSmoothing> = listOf(S0, S3, S5, S10, S30)
+    }
+}
+
+enum class ShortSmoothing(
+    val shortLabel: String,
+    val cadenceDialLabel: String,
+    val cadenceTileLabel: String,
+    val speedDialLabel: String,
+    val speedTileLabel: String,
+) {
+    S0("0s", "CADENCE", "CAD", "SPEED", "SPEED"),
+    S3("3s", "3S CADENCE", "CAD 3S", "3S SPEED", "SPD 3S"),
+    S5("5s", "5S CADENCE", "CAD 5S", "5S SPEED", "SPD 5S"),
+    S10("10s", "10S CADENCE", "CAD 10S", "10S SPEED", "SPD 10S"),
 }
 
 enum class TileCategory(val label: String) {
@@ -73,11 +103,13 @@ enum class TileMetric(
 ) {
     // Power
     POWER(TileCategory.POWER, "PWR", "Potencia (suavizado del dial)", primaryEquivalent = NormalPrimaryMetric.POWER),
-    POWER_1S(TileCategory.POWER, "PWR 1S", "Potencia 1s (instantánea)"),
+    POWER_1S(TileCategory.POWER, "PWR", "Potencia 0s (instantánea)"),
     POWER_3S(TileCategory.POWER, "PWR 3S", "Potencia 3s"),
     POWER_5S(TileCategory.POWER, "PWR 5S", "Potencia 5s"),
     POWER_10S(TileCategory.POWER, "PWR 10S", "Potencia 10s"),
     POWER_30S(TileCategory.POWER, "PWR 30S", "Potencia 30s"),
+    POWER_20M(TileCategory.POWER, "PWR 20M", "Potencia 20m"),
+    POWER_1HR(TileCategory.POWER, "PWR 1HR", "Potencia 1hr"),
     AVG_POWER(TileCategory.POWER, "AVG PWR", "Potencia promedio (salida)"),
     NP(TileCategory.POWER, "NP", "Potencia normalizada (salida)"),
     W_PER_KG(TileCategory.POWER, "W/KG", "Vatios por kilo (W/kg)"),
@@ -126,8 +158,32 @@ enum class TileMetric(
     TEMPERATURE(TileCategory.DEVICE, "TEMP", "Temperatura"),
     ;
 
-    fun dynamicShortLabel(smoothing: PowerSmoothing): String =
-        if (this == POWER) smoothing.tileLabel else shortLabel
+    fun dynamicShortLabel(
+        powerSmoothing: PowerSmoothing = PowerSmoothing.S3,
+        cadenceSmoothing: ShortSmoothing = ShortSmoothing.S3,
+        speedSmoothing: ShortSmoothing = ShortSmoothing.S0,
+    ): String = when (this) {
+        POWER -> powerSmoothing.tileLabel
+        CADENCE -> cadenceSmoothing.cadenceTileLabel
+        SPEED -> speedSmoothing.speedTileLabel
+        else -> shortLabel
+    }
+
+    fun dynamicShortLabel(settings: CockpitSettings): String =
+        dynamicShortLabel(settings.powerSmoothing, settings.cadenceSmoothing, settings.speedSmoothing)
+
+    fun fixedPowerSmoothing(): PowerSmoothing? = when (this) {
+        POWER_1S -> PowerSmoothing.S0
+        POWER_3S -> PowerSmoothing.S3
+        POWER_5S -> PowerSmoothing.S5
+        POWER_10S -> PowerSmoothing.S10
+        POWER_30S -> PowerSmoothing.S30
+        POWER_20M -> PowerSmoothing.M20
+        POWER_1HR -> PowerSmoothing.H1
+        else -> null
+    }
+
+    fun isLivePowerMetric(): Boolean = this == POWER || fixedPowerSmoothing() != null
 }
 
 enum class CockpitPreset(
@@ -245,6 +301,9 @@ data class CockpitSettings(
     val cadenceGreenMax: Int = MetricZoneResolver.DEFAULT_CADENCE_GREEN_MAX,
     val themePreference: ThemePreference = ThemePreference.AUTO,
     val powerSmoothing: PowerSmoothing = PowerSmoothing.S3,
+    val workoutPowerSmoothing: PowerSmoothing = PowerSmoothing.S3,
+    val cadenceSmoothing: ShortSmoothing = ShortSmoothing.S3,
+    val speedSmoothing: ShortSmoothing = ShortSmoothing.S0,
     val defaultNormalPrimary: NormalPrimaryMetric = NormalPrimaryMetric.POWER,
     val normalTileOrder: List<TileMetric> = DEFAULT_NORMAL_TILE_ORDER,
     val workoutTileOrder: List<TileMetric> = DEFAULT_WORKOUT_TILE_ORDER,
@@ -385,7 +444,7 @@ data class RawTelemetryInput(
     val maxHrBpm: Int? = null,
     val powerZones: List<ZoneBound> = emptyList(),
     val heartRateZones: List<ZoneBound> = emptyList(),
-    // Power streams (1s, 3s, 5s, 10s, 30s)
+    // Power streams (0s/instant, 3s, 5s, 10s, 30s, 20m, 1hr)
     val power1sWatts: Int? = null,
     val isPower1sAvailable: Boolean = false,
     val power3sWatts: Int? = null,
@@ -396,6 +455,10 @@ data class RawTelemetryInput(
     val isPower10sAvailable: Boolean = false,
     val power30sWatts: Int? = null,
     val isPower30sAvailable: Boolean = false,
+    val power20mWatts: Int? = null,
+    val isPower20mAvailable: Boolean = false,
+    val power1hrWatts: Int? = null,
+    val isPower1hrAvailable: Boolean = false,
     // Ride & Lap Power analytics
     val avgPowerWatts: Int? = null,
     val isAvgPowerAvailable: Boolean = false,
@@ -418,14 +481,26 @@ data class RawTelemetryInput(
     val lapAvgHrBpm: Int? = null,
     val isLapAvgHrAvailable: Boolean = false,
     val percentMaxHr: Double? = null,
-    // Cadence
+    // Cadence (0s/instant, 3s, 5s, 10s)
+    val cadence1sRpm: Int? = null,
+    val isCadence1sAvailable: Boolean = false,
     val cadence3sRpm: Int? = null,
     val isCadenceAvailable: Boolean = false,
+    val cadence5sRpm: Int? = null,
+    val isCadence5sAvailable: Boolean = false,
+    val cadence10sRpm: Int? = null,
+    val isCadence10sAvailable: Boolean = false,
     val avgCadenceRpm: Int? = null,
     val isAvgCadenceAvailable: Boolean = false,
-    // Speed & Distance
+    // Speed & Distance (0s/instant, 3s, 5s, 10s)
     val speedMps: Double? = null,
     val isSpeedAvailable: Boolean = false,
+    val speed3sMps: Double? = null,
+    val isSpeed3sAvailable: Boolean = false,
+    val speed5sMps: Double? = null,
+    val isSpeed5sAvailable: Boolean = false,
+    val speed10sMps: Double? = null,
+    val isSpeed10sAvailable: Boolean = false,
     val avgSpeedMps: Double? = null,
     val isAvgSpeedAvailable: Boolean = false,
     val distanceMeters: Double? = null,
@@ -451,15 +526,48 @@ data class RawTelemetryInput(
      */
     fun resolvePowerFor(smoothing: PowerSmoothing): Pair<Int?, Boolean> {
         val primary = when (smoothing) {
-            PowerSmoothing.S1 -> if (isPower1sAvailable && power1sWatts != null) power1sWatts to true else null
+            PowerSmoothing.S0 -> if (isPower1sAvailable && power1sWatts != null) power1sWatts to true else null
             PowerSmoothing.S3 -> if (isPowerAvailable && power3sWatts != null) power3sWatts to true else null
             PowerSmoothing.S5 -> if (isPower5sAvailable && power5sWatts != null) power5sWatts to true else null
             PowerSmoothing.S10 -> if (isPower10sAvailable && power10sWatts != null) power10sWatts to true else null
             PowerSmoothing.S30 -> if (isPower30sAvailable && power30sWatts != null) power30sWatts to true else null
+            PowerSmoothing.M20 -> if (isPower20mAvailable && power20mWatts != null) power20mWatts to true else null
+            PowerSmoothing.H1 -> if (isPower1hrAvailable && power1hrWatts != null) power1hrWatts to true else null
         }
         if (primary != null) return primary
         if (isPowerAvailable && power3sWatts != null) return power3sWatts to true
         if (isPower1sAvailable && power1sWatts != null) return power1sWatts to true
+        return null to false
+    }
+
+    /**
+     * Resolves the active live cadence reading for [smoothing] with graceful fallback to 3s -> instant.
+     */
+    fun resolveCadenceFor(smoothing: ShortSmoothing): Pair<Int?, Boolean> {
+        val primary = when (smoothing) {
+            ShortSmoothing.S0 -> if (isCadence1sAvailable && cadence1sRpm != null) cadence1sRpm to true else null
+            ShortSmoothing.S3 -> if (isCadenceAvailable && cadence3sRpm != null) cadence3sRpm to true else null
+            ShortSmoothing.S5 -> if (isCadence5sAvailable && cadence5sRpm != null) cadence5sRpm to true else null
+            ShortSmoothing.S10 -> if (isCadence10sAvailable && cadence10sRpm != null) cadence10sRpm to true else null
+        }
+        if (primary != null) return primary
+        if (isCadenceAvailable && cadence3sRpm != null) return cadence3sRpm to true
+        if (isCadence1sAvailable && cadence1sRpm != null) return cadence1sRpm to true
+        return null to false
+    }
+
+    /**
+     * Resolves the active live speed reading for [smoothing] with graceful fallback to instant speed.
+     */
+    fun resolveSpeedFor(smoothing: ShortSmoothing): Pair<Double?, Boolean> {
+        val primary = when (smoothing) {
+            ShortSmoothing.S0 -> if (isSpeedAvailable && speedMps != null) speedMps to true else null
+            ShortSmoothing.S3 -> if (isSpeed3sAvailable && speed3sMps != null) speed3sMps to true else null
+            ShortSmoothing.S5 -> if (isSpeed5sAvailable && speed5sMps != null) speed5sMps to true else null
+            ShortSmoothing.S10 -> if (isSpeed10sAvailable && speed10sMps != null) speed10sMps to true else null
+        }
+        if (primary != null) return primary
+        if (isSpeedAvailable && speedMps != null) return speedMps to true
         return null to false
     }
 }

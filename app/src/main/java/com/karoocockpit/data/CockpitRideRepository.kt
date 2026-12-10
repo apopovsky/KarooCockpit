@@ -13,6 +13,7 @@ import com.karoocockpit.domain.RampTracker
 import com.karoocockpit.domain.RawTelemetryInput
 import com.karoocockpit.domain.RawWorkoutInput
 import com.karoocockpit.domain.RideRecordingState
+import com.karoocockpit.domain.ShortSmoothing
 import com.karoocockpit.domain.StepMetricAccumulator
 import com.karoocockpit.domain.SwapTransitionEffect
 import com.karoocockpit.domain.TileMetric
@@ -90,6 +91,12 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var power30sWatts: Int? = null
     @Volatile private var power30sAvailable: Boolean = false
     @Volatile private var power30sEverConnected: Boolean = false
+    @Volatile private var power20mWatts: Int? = null
+    @Volatile private var power20mAvailable: Boolean = false
+    @Volatile private var power20mEverConnected: Boolean = false
+    @Volatile private var power1hrWatts: Int? = null
+    @Volatile private var power1hrAvailable: Boolean = false
+    @Volatile private var power1hrEverConnected: Boolean = false
     @Volatile private var avgPowerWatts: Int? = null
     @Volatile private var avgPowerAvailable: Boolean = false
     @Volatile private var normalizedPowerWatts: Int? = null
@@ -112,6 +119,12 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var cadence1sRpm: Int? = null
     @Volatile private var cadence1sAvailable: Boolean = false
     @Volatile private var cadence1sEverConnected: Boolean = false
+    @Volatile private var cadence5sRpm: Int? = null
+    @Volatile private var cadence5sAvailable: Boolean = false
+    @Volatile private var cadence5sEverConnected: Boolean = false
+    @Volatile private var cadence10sRpm: Int? = null
+    @Volatile private var cadence10sAvailable: Boolean = false
+    @Volatile private var cadence10sEverConnected: Boolean = false
     @Volatile private var avgCadenceRpm: Int? = null
     @Volatile private var avgCadenceAvailable: Boolean = false
     @Volatile private var lapAvgPowerWatts: Int? = null
@@ -121,6 +134,15 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var speedMps: Double? = null
     @Volatile private var speedAvailable: Boolean = false
     @Volatile private var speedEverConnected: Boolean = false
+    @Volatile private var speed3sMps: Double? = null
+    @Volatile private var speed3sAvailable: Boolean = false
+    @Volatile private var speed3sEverConnected: Boolean = false
+    @Volatile private var speed5sMps: Double? = null
+    @Volatile private var speed5sAvailable: Boolean = false
+    @Volatile private var speed5sEverConnected: Boolean = false
+    @Volatile private var speed10sMps: Double? = null
+    @Volatile private var speed10sAvailable: Boolean = false
+    @Volatile private var speed10sEverConnected: Boolean = false
     @Volatile private var avgSpeedMps: Double? = null
     @Volatile private var avgSpeedAvailable: Boolean = false
     @Volatile private var distanceMeters: Double? = null
@@ -193,7 +215,7 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         if (nextPrimary == activeNormalPrimary) return
 
         activeNormalPrimary = nextPrimary
-        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary, settings.powerSmoothing)
+        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary, settings)
         Timber.i("KarooCockpit tap-to-focus slot=$slotIndex -> $nextPrimary")
 
         swapAnimJob?.cancel()
@@ -531,10 +553,25 @@ class CockpitRideRepository private constructor(private val appContext: Context)
 
     private fun requiredOptionalDataTypes(settings: CockpitSettings): Set<String> {
         val needed = LinkedHashSet<String>()
-        when (settings.powerSmoothing) {
-            PowerSmoothing.S5 -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_POWER
-            PowerSmoothing.S10 -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_POWER
-            PowerSmoothing.S30 -> needed += DataType.Type.SMOOTHED_30S_AVERAGE_POWER
+        for (smoothing in listOf(settings.powerSmoothing, settings.workoutPowerSmoothing)) {
+            when (smoothing) {
+                PowerSmoothing.S5 -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_POWER
+                PowerSmoothing.S10 -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_POWER
+                PowerSmoothing.S30 -> needed += DataType.Type.SMOOTHED_30S_AVERAGE_POWER
+                PowerSmoothing.M20 -> needed += DataType.Type.SMOOTHED_20M_AVERAGE_POWER
+                PowerSmoothing.H1 -> needed += DataType.Type.SMOOTHED_1HR_AVERAGE_POWER
+                else -> Unit
+            }
+        }
+        when (settings.cadenceSmoothing) {
+            ShortSmoothing.S5 -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_CADENCE
+            ShortSmoothing.S10 -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_CADENCE
+            else -> Unit
+        }
+        when (settings.speedSmoothing) {
+            ShortSmoothing.S3 -> needed += DataType.Type.SMOOTHED_3S_AVERAGE_SPEED
+            ShortSmoothing.S5 -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_SPEED
+            ShortSmoothing.S10 -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_SPEED
             else -> Unit
         }
         val allTiles = settings.normalTileOrder + settings.workoutTileOrder
@@ -543,6 +580,8 @@ class CockpitRideRepository private constructor(private val appContext: Context)
                 TileMetric.POWER_5S -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_POWER
                 TileMetric.POWER_10S -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_POWER
                 TileMetric.POWER_30S -> needed += DataType.Type.SMOOTHED_30S_AVERAGE_POWER
+                TileMetric.POWER_20M -> needed += DataType.Type.SMOOTHED_20M_AVERAGE_POWER
+                TileMetric.POWER_1HR -> needed += DataType.Type.SMOOTHED_1HR_AVERAGE_POWER
                 TileMetric.AVG_POWER -> needed += DataType.Type.AVERAGE_POWER
                 TileMetric.NP -> needed += DataType.Type.NORMALIZED_POWER
                 TileMetric.W_PER_KG -> needed += DataType.Type.POWER_TO_WEIGHT
@@ -654,6 +693,139 @@ class CockpitRideRepository private constructor(private val appContext: Context)
                         power30sEverConnected = false
                         power30sAvailable = false
                         power30sWatts = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_20M_AVERAGE_POWER -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        power20mEverConnected = true
+                        power20mAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.POWER] ?: state.dataPoint.singleValue
+                        power20mWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        power20mAvailable = power20mEverConnected
+                        power20mWatts = if (power20mEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        power20mEverConnected = false
+                        power20mAvailable = false
+                        power20mWatts = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_1HR_AVERAGE_POWER -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        power1hrEverConnected = true
+                        power1hrAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.POWER] ?: state.dataPoint.singleValue
+                        power1hrWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        power1hrAvailable = power1hrEverConnected
+                        power1hrWatts = if (power1hrEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        power1hrEverConnected = false
+                        power1hrAvailable = false
+                        power1hrWatts = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_5S_AVERAGE_CADENCE -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        cadence5sEverConnected = true
+                        cadence5sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.CADENCE] ?: state.dataPoint.singleValue
+                        cadence5sRpm = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        cadence5sAvailable = cadence5sEverConnected
+                        cadence5sRpm = if (cadence5sEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        cadence5sEverConnected = false
+                        cadence5sAvailable = false
+                        cadence5sRpm = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_10S_AVERAGE_CADENCE -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        cadence10sEverConnected = true
+                        cadence10sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.CADENCE] ?: state.dataPoint.singleValue
+                        cadence10sRpm = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        cadence10sAvailable = cadence10sEverConnected
+                        cadence10sRpm = if (cadence10sEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        cadence10sEverConnected = false
+                        cadence10sAvailable = false
+                        cadence10sRpm = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_3S_AVERAGE_SPEED -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        speed3sEverConnected = true
+                        speed3sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SPEED] ?: state.dataPoint.singleValue
+                        speed3sMps = raw?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+                    }
+                    is StreamState.Idle -> {
+                        speed3sAvailable = speed3sEverConnected
+                        speed3sMps = if (speed3sEverConnected) 0.0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        speed3sEverConnected = false
+                        speed3sAvailable = false
+                        speed3sMps = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_5S_AVERAGE_SPEED -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        speed5sEverConnected = true
+                        speed5sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SPEED] ?: state.dataPoint.singleValue
+                        speed5sMps = raw?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+                    }
+                    is StreamState.Idle -> {
+                        speed5sAvailable = speed5sEverConnected
+                        speed5sMps = if (speed5sEverConnected) 0.0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        speed5sEverConnected = false
+                        speed5sAvailable = false
+                        speed5sMps = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_10S_AVERAGE_SPEED -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        speed10sEverConnected = true
+                        speed10sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SPEED] ?: state.dataPoint.singleValue
+                        speed10sMps = raw?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+                    }
+                    is StreamState.Idle -> {
+                        speed10sAvailable = speed10sEverConnected
+                        speed10sMps = if (speed10sEverConnected) 0.0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        speed10sEverConnected = false
+                        speed10sAvailable = false
+                        speed10sMps = null
                     }
                 }
             }
@@ -942,6 +1114,10 @@ class CockpitRideRepository private constructor(private val appContext: Context)
             isPower10sAvailable = power10sAvailable && power10sWatts != null,
             power30sWatts = power30sWatts,
             isPower30sAvailable = power30sAvailable && power30sWatts != null,
+            power20mWatts = power20mWatts,
+            isPower20mAvailable = power20mAvailable && power20mWatts != null,
+            power1hrWatts = power1hrWatts,
+            isPower1hrAvailable = power1hrAvailable && power1hrWatts != null,
             avgPowerWatts = avgPowerWatts,
             isAvgPowerAvailable = avgPowerAvailable && avgPowerWatts != null,
             normalizedPowerWatts = normalizedPowerWatts,
@@ -958,8 +1134,14 @@ class CockpitRideRepository private constructor(private val appContext: Context)
             lapAvgHrBpm = lapAvgHrBpm,
             isLapAvgHrAvailable = lapAvgHrAvailable && lapAvgHrBpm != null,
             percentMaxHr = percentMaxHr,
+            cadence1sRpm = cadence1sRpm,
+            isCadence1sAvailable = cadence1sAvailable && cadence1sRpm != null,
             cadence3sRpm = effectiveCadence,
             isCadenceAvailable = effectiveCadenceAvail,
+            cadence5sRpm = cadence5sRpm,
+            isCadence5sAvailable = cadence5sAvailable && cadence5sRpm != null,
+            cadence10sRpm = cadence10sRpm,
+            isCadence10sAvailable = cadence10sAvailable && cadence10sRpm != null,
             avgCadenceRpm = avgCadenceRpm,
             isAvgCadenceAvailable = avgCadenceAvailable && avgCadenceRpm != null,
             lapAvgPowerWatts = lapAvgPowerWatts,
@@ -968,6 +1150,12 @@ class CockpitRideRepository private constructor(private val appContext: Context)
             isLapNpAvailable = lapNpAvailable && lapNpWatts != null,
             speedMps = speedMps,
             isSpeedAvailable = speedAvailable && speedMps != null,
+            speed3sMps = speed3sMps,
+            isSpeed3sAvailable = speed3sAvailable && speed3sMps != null,
+            speed5sMps = speed5sMps,
+            isSpeed5sAvailable = speed5sAvailable && speed5sMps != null,
+            speed10sMps = speed10sMps,
+            isSpeed10sAvailable = speed10sAvailable && speed10sMps != null,
             avgSpeedMps = avgSpeedMps,
             isAvgSpeedAvailable = avgSpeedAvailable && avgSpeedMps != null,
             distanceMeters = distanceMeters,

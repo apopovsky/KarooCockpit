@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.karoocockpit.R
 import com.karoocockpit.domain.PowerSmoothing
+import com.karoocockpit.domain.ShortSmoothing
 import com.karoocockpit.domain.TileMetric
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -35,6 +36,8 @@ class NormalTileReorderGrid(
 
     private var tiles: List<TileMetric> = emptyList()
     private var powerSmoothing: PowerSmoothing = PowerSmoothing.S3
+    private var cadenceSmoothing: ShortSmoothing = ShortSmoothing.S3
+    private var speedSmoothing: ShortSmoothing = ShortSmoothing.S0
     private var showSwappableBadges: Boolean = true
     private val slotViews = ArrayList<LinearLayout>(6)
     private var ghostView: LinearLayout? = null
@@ -65,11 +68,15 @@ class NormalTileReorderGrid(
     fun setTiles(
         newTiles: List<TileMetric>,
         smoothing: PowerSmoothing = PowerSmoothing.S3,
+        cadSmoothing: ShortSmoothing = ShortSmoothing.S3,
+        spdSmoothing: ShortSmoothing = ShortSmoothing.S0,
         showSwappable: Boolean = true,
     ) {
         if (draggingIndex >= 0) return
         tiles = newTiles.take(6)
         powerSmoothing = smoothing
+        cadenceSmoothing = cadSmoothing
+        speedSmoothing = spdSmoothing
         showSwappableBadges = showSwappable
         rebuildSlots()
     }
@@ -132,7 +139,7 @@ class NormalTileReorderGrid(
         })
 
         container.addView(TextView(context).apply {
-            text = metric.dynamicShortLabel(powerSmoothing)
+            text = metric.dynamicShortLabel(powerSmoothing, cadenceSmoothing, speedSmoothing)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD

@@ -475,7 +475,7 @@ class CockpitEngineTest {
     }
 
     @Test
-    fun `power smoothing updates normal dial, workout dial, and swappable power tile label`() {
+    fun `power, cadence, and speed smoothing update dials and tiles independently of workout smoothing`() {
         val telemetry = baseTelemetry().copy(
             power1sWatts = 245,
             isPower1sAvailable = true,
@@ -485,29 +485,47 @@ class CockpitEngineTest {
             isPower10sAvailable = true,
             power30sWatts = 195,
             isPower30sAvailable = true,
+            power20mWatts = 190,
+            isPower20mAvailable = true,
+            power1hrWatts = 182,
+            isPower1hrAvailable = true,
+            cadence1sRpm = 92,
+            isCadence1sAvailable = true,
+            cadence5sRpm = 89,
+            isCadence5sAvailable = true,
+            speed10sMps = 8.5,
+            isSpeed10sAvailable = true,
         )
-        val settings5s = CockpitSettings(powerSmoothing = PowerSmoothing.S5)
+        val settings = CockpitSettings(
+            powerSmoothing = PowerSmoothing.M20,
+            workoutPowerSmoothing = PowerSmoothing.S0,
+            cadenceSmoothing = ShortSmoothing.S5,
+            speedSmoothing = ShortSmoothing.S10,
+        )
         val normalSnap = CockpitEngine.buildSnapshot(
             telemetry = telemetry,
             workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
-            settings = settings5s,
+            settings = settings,
             rampTracker = RampTracker(),
         )
-        assertEquals("5S POWER", normalSnap.dialLabel)
-        assertEquals("215", normalSnap.dialValueText)
+        assertEquals("20M POWER", normalSnap.dialLabel)
+        assertEquals("190", normalSnap.dialValueText)
+        assertEquals("CAD 5S", normalSnap.tiles[1].title)
+        assertEquals("89", normalSnap.tiles[1].valueText)
+        assertEquals("SPD 10S", normalSnap.tiles[4].title)
 
-        // Swapping HR to dial puts PWR 5S into HR's slot
+        // Swapping HR to dial puts PWR 20M into HR's slot
         val swappedSnap = CockpitEngine.buildSnapshot(
             telemetry = telemetry,
             workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
-            settings = settings5s,
+            settings = settings,
             rampTracker = RampTracker(),
             activeNormalPrimary = NormalPrimaryMetric.HEART_RATE,
         )
-        assertEquals("PWR 5S", swappedSnap.tiles[2].title)
-        assertEquals("215", swappedSnap.tiles[2].valueText)
+        assertEquals("PWR 20M", swappedSnap.tiles[2].title)
+        assertEquals("190", swappedSnap.tiles[2].valueText)
 
-        // Workout dial also uses configured power smoothing
+        // Workout dial uses workoutPowerSmoothing (S0 -> POWER) independently of free-ride 20m smoothing
         val workoutSnap = CockpitEngine.buildSnapshot(
             telemetry = telemetry,
             workout = RawWorkoutInput(
@@ -516,10 +534,10 @@ class CockpitEngineTest {
                 stepCount = 6,
                 powerTarget = TypedTargetInput(targetValue = 215.0, minValue = 205.0, maxValue = 225.0),
             ),
-            settings = CockpitSettings(powerSmoothing = PowerSmoothing.S1),
+            settings = settings,
             rampTracker = RampTracker(),
         )
-        assertEquals("1S POWER", workoutSnap.dialLabel)
+        assertEquals("POWER", workoutSnap.dialLabel)
         assertEquals("245", workoutSnap.dialValueText)
     }
 

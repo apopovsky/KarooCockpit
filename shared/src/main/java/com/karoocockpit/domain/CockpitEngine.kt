@@ -159,13 +159,25 @@ object CockpitEngine {
 
     fun normalDialLabel(
         metric: NormalPrimaryMetric,
-        smoothing: PowerSmoothing = PowerSmoothing.S3,
+        powerSmoothing: PowerSmoothing = PowerSmoothing.S3,
+        cadenceSmoothing: ShortSmoothing = ShortSmoothing.S3,
+        speedSmoothing: ShortSmoothing = ShortSmoothing.S0,
     ): String = when (metric) {
-        NormalPrimaryMetric.POWER -> smoothing.dialLabel
+        NormalPrimaryMetric.POWER -> powerSmoothing.dialLabel
         NormalPrimaryMetric.HEART_RATE -> "HEART RATE"
-        NormalPrimaryMetric.CADENCE -> "3S CADENCE"
-        NormalPrimaryMetric.SPEED -> "SPEED"
+        NormalPrimaryMetric.CADENCE -> cadenceSmoothing.cadenceDialLabel
+        NormalPrimaryMetric.SPEED -> speedSmoothing.speedDialLabel
     }
+
+    fun normalDialLabel(
+        metric: NormalPrimaryMetric,
+        settings: CockpitSettings,
+    ): String = normalDialLabel(
+        metric = metric,
+        powerSmoothing = settings.powerSmoothing,
+        cadenceSmoothing = settings.cadenceSmoothing,
+        speedSmoothing = settings.speedSmoothing,
+    )
 
     private fun buildNormalSnapshot(
         telemetry: RawTelemetryInput,
@@ -177,7 +189,7 @@ object CockpitEngine {
         val powerZones = resolveEffectivePowerZones(telemetry.powerZones, telemetry.ftpWatts)
         val hrZones = resolveEffectiveHrZones(telemetry.heartRateZones)
 
-        val dialLabel = normalDialLabel(activePrimary, settings.powerSmoothing)
+        val dialLabel = normalDialLabel(activePrimary, settings)
         val dialValueText: String
         val dialUnitText: String
         val isPrimaryAvailable: Boolean
@@ -249,8 +261,8 @@ object CockpitEngine {
             }
 
             NormalPrimaryMetric.CADENCE -> {
-                val cad = telemetry.cadence3sRpm
-                val hasCad = telemetry.isCadenceAvailable && cad != null
+                val (cad, cadAvail) = telemetry.resolveCadenceFor(settings.cadenceSmoothing)
+                val hasCad = cadAvail && cad != null
                 val lowGreen = minOf(settings.cadenceGreenMin, settings.cadenceGreenMax)
                 val highGreen = maxOf(settings.cadenceGreenMin, settings.cadenceGreenMax)
                 val margin = MetricZoneResolver.DEFAULT_CADENCE_AMBER_MARGIN
@@ -288,8 +300,8 @@ object CockpitEngine {
             }
 
             NormalPrimaryMetric.SPEED -> {
-                val speedMps = telemetry.speedMps
-                val hasSpeed = telemetry.isSpeedAvailable && speedMps != null && speedMps.isFinite() && speedMps >= 0.0
+                val (speedMps, speedAvail) = telemetry.resolveSpeedFor(settings.speedSmoothing)
+                val hasSpeed = speedAvail && speedMps != null && speedMps.isFinite() && speedMps >= 0.0
                 val (speedValStr, speedUnit) = CockpitFormatter.formatSpeed(if (hasSpeed) speedMps else null, telemetry.isMetricUnits)
                 val speedDisplay = if (hasSpeed) {
                     if (telemetry.isMetricUnits) speedMps * 3.6 else speedMps * 2.23693629
@@ -434,7 +446,7 @@ object CockpitEngine {
             unit = unitStr,
         )
 
-        val (resolvedPower, resolvedPowerAvail) = telemetry.resolvePowerFor(settings.powerSmoothing)
+        val (resolvedPower, resolvedPowerAvail) = telemetry.resolvePowerFor(settings.workoutPowerSmoothing)
         val livePrimaryValue = if (isPowerPrimary) resolvedPower else telemetry.heartRateBpm
         val isPrimaryAvailable = if (isPowerPrimary) {
             resolvedPowerAvail && resolvedPower != null
@@ -531,7 +543,7 @@ object CockpitEngine {
             workoutRemainingMs = workout.workoutRemainingMs,
             workoutDifficultyMultiplier = workout.difficultyMultiplier,
             primaryMetric = primaryMetric,
-            dialLabel = if (isPowerPrimary) settings.powerSmoothing.dialLabel else "HEART RATE",
+            dialLabel = if (isPowerPrimary) settings.workoutPowerSmoothing.dialLabel else "HEART RATE",
             dialValueText = if (isPrimaryAvailable) livePrimaryValue.toString() else "—",
             dialUnitText = unitStr,
             isPrimarySensorAvailable = isPrimaryAvailable,
@@ -685,7 +697,8 @@ object CockpitEngine {
         hrZones: List<ZoneBound>,
         workoutCtx: WorkoutTileContext?,
     ): TileVisual {
-        val (livePower, hasLivePower) = telemetry.resolvePowerFor(settings.powerSmoothing)
+        val effectivePowerSmoothing = if (workoutCtx != null) settings.workoutPowerSmoothing else settings.powerSmoothing
+        val (livePower, hasLivePower) = telemetry.resolvePowerFor(effectivePowerSmoothing)
         val hasLiveLapNp = telemetry.isLapNpAvailable && (telemetry.lapNpWatts ?: 0) > 0
         val effectiveLapNpWatts = when {
             hasLiveLapNp -> telemetry.lapNpWatts
@@ -697,39 +710,51 @@ object CockpitEngine {
 
         return when (metric) {
             TileMetric.POWER -> buildPowerZoneTile(
-                title = settings.powerSmoothing.tileLabel,
+                title = effectivePowerSmoothing.tileLabel,
                 watts = livePower,
                 isAvailable = hasLivePower,
                 zones = powerZones,
             )
             TileMetric.POWER_1S -> buildPowerZoneTile(
-                title = "PWR 1S",
+                title = PowerSmoothing.S0.tileLabel,
                 watts = telemetry.power1sWatts,
                 isAvailable = telemetry.isPower1sAvailable,
                 zones = powerZones,
             )
             TileMetric.POWER_3S -> buildPowerZoneTile(
-                title = "PWR 3S",
+                title = PowerSmoothing.S3.tileLabel,
                 watts = telemetry.power3sWatts,
                 isAvailable = telemetry.isPowerAvailable,
                 zones = powerZones,
             )
             TileMetric.POWER_5S -> buildPowerZoneTile(
-                title = "PWR 5S",
+                title = PowerSmoothing.S5.tileLabel,
                 watts = telemetry.power5sWatts,
                 isAvailable = telemetry.isPower5sAvailable,
                 zones = powerZones,
             )
             TileMetric.POWER_10S -> buildPowerZoneTile(
-                title = "PWR 10S",
+                title = PowerSmoothing.S10.tileLabel,
                 watts = telemetry.power10sWatts,
                 isAvailable = telemetry.isPower10sAvailable,
                 zones = powerZones,
             )
             TileMetric.POWER_30S -> buildPowerZoneTile(
-                title = "PWR 30S",
+                title = PowerSmoothing.S30.tileLabel,
                 watts = telemetry.power30sWatts,
                 isAvailable = telemetry.isPower30sAvailable,
+                zones = powerZones,
+            )
+            TileMetric.POWER_20M -> buildPowerZoneTile(
+                title = PowerSmoothing.M20.tileLabel,
+                watts = telemetry.power20mWatts,
+                isAvailable = telemetry.isPower20mAvailable,
+                zones = powerZones,
+            )
+            TileMetric.POWER_1HR -> buildPowerZoneTile(
+                title = PowerSmoothing.H1.tileLabel,
+                watts = telemetry.power1hrWatts,
+                isAvailable = telemetry.isPower1hrAvailable,
                 zones = powerZones,
             )
             TileMetric.AVG_POWER -> buildPowerZoneTile(
@@ -848,7 +873,7 @@ object CockpitEngine {
                     icon = TileIcon.PEDALS,
                 )
             }
-            TileMetric.SPEED -> buildSpeedTile(telemetry)
+            TileMetric.SPEED -> buildSpeedTile(telemetry, settings)
             TileMetric.AVG_SPEED -> {
                 val (valStr, unit) = CockpitFormatter.formatSpeed(
                     speedMps = if (telemetry.isAvgSpeedAvailable) telemetry.avgSpeedMps else null,
@@ -1061,11 +1086,12 @@ object CockpitEngine {
         ) ?: return buildFreeCadenceTile(telemetry, settings)
 
         val bandText = "${band.min.roundToInt()}–${band.max.roundToInt()}"
-        val rpm = telemetry.cadence3sRpm
-        val available = telemetry.isCadenceAvailable && rpm != null
+        val cadTitle = settings.cadenceSmoothing.cadenceTileLabel
+        val (rpm, cadAvail) = telemetry.resolveCadenceFor(settings.cadenceSmoothing)
+        val available = cadAvail && rpm != null
         if (!available) {
             return TileVisual(
-                title = "CAD 3S",
+                title = cadTitle,
                 valueText = "—",
                 unitText = "rpm",
                 subtitleText = bandText,
@@ -1074,12 +1100,12 @@ object CockpitEngine {
             )
         }
         if (rpm <= 0) {
-            return TileVisual(title = "CAD 3S", valueText = "0", unitText = "rpm", subtitleText = bandText, icon = TileIcon.PEDALS)
+            return TileVisual(title = cadTitle, valueText = "0", unitText = "rpm", subtitleText = bandText, icon = TileIcon.PEDALS)
         }
         val severity = TargetComplianceResolver.evaluate(rpm.toDouble(), true, band)
         val (bg, darkText, _) = styleForSeverity(severity)
         return TileVisual(
-            title = "CAD 3S",
+            title = cadTitle,
             valueText = rpm.toString(),
             unitText = "rpm",
             subtitleText = bandText,
@@ -1093,12 +1119,13 @@ object CockpitEngine {
         telemetry: RawTelemetryInput,
         settings: CockpitSettings,
     ): TileVisual {
-        val rpm = telemetry.cadence3sRpm
-        val available = telemetry.isCadenceAvailable && rpm != null
+        val cadTitle = settings.cadenceSmoothing.cadenceTileLabel
+        val (rpm, cadAvail) = telemetry.resolveCadenceFor(settings.cadenceSmoothing)
+        val available = cadAvail && rpm != null
         val bandLabel = "${settings.cadenceGreenMin}–${settings.cadenceGreenMax}"
         if (!available) {
             return TileVisual(
-                title = "CAD 3S",
+                title = cadTitle,
                 valueText = "—",
                 unitText = "rpm",
                 subtitleText = bandLabel,
@@ -1119,7 +1146,7 @@ object CockpitEngine {
             else -> "▲ HIGH"
         }
         return TileVisual(
-            title = "CAD 3S",
+            title = cadTitle,
             valueText = rpm.toString(),
             unitText = "rpm",
             subtitleText = subtitle,
@@ -1173,16 +1200,17 @@ object CockpitEngine {
         )
     }
 
-    private fun buildSpeedTile(telemetry: RawTelemetryInput): TileVisual {
+    private fun buildSpeedTile(telemetry: RawTelemetryInput, settings: CockpitSettings): TileVisual {
+        val (speedMps, speedAvail) = telemetry.resolveSpeedFor(settings.speedSmoothing)
         val (valueText, unit) = CockpitFormatter.formatSpeed(
-            speedMps = if (telemetry.isSpeedAvailable) telemetry.speedMps else null,
+            speedMps = if (speedAvail) speedMps else null,
             isMetric = telemetry.isMetricUnits,
         )
         return TileVisual(
-            title = "SPEED",
+            title = settings.speedSmoothing.speedTileLabel,
             valueText = valueText,
             unitText = unit,
-            isMutedValue = !telemetry.isSpeedAvailable || telemetry.speedMps == null,
+            isMutedValue = !speedAvail || speedMps == null,
             icon = TileIcon.SPEED,
         )
     }

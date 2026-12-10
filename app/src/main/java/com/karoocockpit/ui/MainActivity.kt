@@ -31,6 +31,7 @@ import com.karoocockpit.domain.DemoCockpitProvider
 import com.karoocockpit.domain.DemoCockpitProvider.DemoScenario
 import com.karoocockpit.domain.NormalPrimaryMetric
 import com.karoocockpit.domain.PowerSmoothing
+import com.karoocockpit.domain.ShortSmoothing
 import com.karoocockpit.domain.SwapTransitionEffect
 import com.karoocockpit.domain.ThemePreference
 import com.karoocockpit.domain.TileCategory
@@ -52,10 +53,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var previewImage: ImageView
     private lateinit var previewHintText: TextView
     private lateinit var scenarioValueText: TextView
-    private lateinit var powerSmoothingText: TextView
     private lateinit var presetValueText: TextView
     private lateinit var presetDescText: TextView
     private lateinit var normalPrimaryText: TextView
+    private lateinit var primarySmoothingContainer: LinearLayout
+    private lateinit var primarySmoothingSlider: KarooSmoothingSlider
     private lateinit var tapToFocusText: TextView
     private lateinit var tabNormalBtn: Button
     private lateinit var tabWorkoutBtn: Button
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var tileReorderGrid: NormalTileReorderGrid
     private lateinit var resetTilesBtn: Button
     private lateinit var themeValueText: TextView
+    private lateinit var workoutPowerSmoothingSlider: KarooSmoothingSlider
     private lateinit var powerTolText: TextView
     private lateinit var hrTolText: TextView
     private lateinit var cadTolText: TextView
@@ -175,16 +178,6 @@ class MainActivity : ComponentActivity() {
         }
         normalCard.addView(sectionHeader(getString(R.string.section_normal_mode)))
 
-        powerSmoothingText = addStepperRow(
-            parent = normalCard,
-            title = getString(R.string.power_smoothing_title),
-            subtitle = getString(R.string.power_smoothing_subtitle),
-            onMinus = { cyclePowerSmoothing(-1) },
-            onPlus = { cyclePowerSmoothing(+1) },
-            minusLabel = "◀",
-            plusLabel = "▶",
-        )
-
         presetValueText = addStepperRow(
             parent = normalCard,
             title = getString(R.string.preset_title),
@@ -212,7 +205,29 @@ class MainActivity : ComponentActivity() {
             onPlus = { cycleDefaultNormalPrimary(+1) },
             minusLabel = "◀",
             plusLabel = "▶",
+            withDivider = false,
         )
+
+        primarySmoothingContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(2), 0, dp(8))
+            addView(TextView(context).apply {
+                text = getString(R.string.smoothing_label)
+                setTextColor(Color.parseColor("#94A3B8"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(2), 0, 0, dp(2))
+            })
+            primarySmoothingSlider = KarooSmoothingSlider(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            addView(primarySmoothingSlider)
+        }
+        normalCard.addView(primarySmoothingContainer)
+        normalCard.addView(dividerView())
 
         tapToFocusText = addStepperRow(
             parent = normalCard,
@@ -336,6 +351,32 @@ class MainActivity : ComponentActivity() {
             plusLabel = "▶",
         )
 
+        val workoutSmoothingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(8))
+            addView(TextView(context).apply {
+                text = getString(R.string.workout_power_smoothing_title)
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            addView(TextView(context).apply {
+                text = getString(R.string.workout_power_smoothing_subtitle)
+                setTextColor(Color.parseColor("#9CA3AF"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(2), 0, dp(6))
+            })
+            workoutPowerSmoothingSlider = KarooSmoothingSlider(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            addView(workoutPowerSmoothingSlider)
+        }
+        configCard.addView(workoutSmoothingRow)
+        configCard.addView(dividerView())
+
         powerTolText = addStepperRow(
             parent = configCard,
             title = getString(R.string.power_tol_title),
@@ -457,14 +498,6 @@ class MainActivity : ComponentActivity() {
         renderAll(settingsStore.settings.value)
     }
 
-    private fun cyclePowerSmoothing(delta: Int) {
-        val values = PowerSmoothing.entries
-        settingsStore.update { s ->
-            val nextIdx = (s.powerSmoothing.ordinal + delta + values.size) % values.size
-            s.copy(powerSmoothing = values[nextIdx])
-        }
-    }
-
     private fun matchingPreset(settings: CockpitSettings): CockpitPreset? {
         val slots = CockpitSettings.resolveNormalHomeSlots(settings.defaultNormalPrimary, settings.normalTileOrder)
         return CockpitPreset.entries.firstOrNull { preset ->
@@ -539,9 +572,11 @@ class MainActivity : ComponentActivity() {
             val metrics = TileMetric.entries.filter { m ->
                 m.category == category &&
                     (editingWorkoutGrid || !m.workoutOnly) &&
-                    m != excludedPrimaryTile
+                    m != excludedPrimaryTile &&
+                    !m.isLivePowerMetric()
             }
-            if (metrics.isEmpty()) continue
+            val includePowerCard = category == TileCategory.POWER
+            if (!includePowerCard && metrics.isEmpty()) continue
 
             content.addView(TextView(this).apply {
                 text = localizedCategoryLabel(category).uppercase()
@@ -551,7 +586,56 @@ class MainActivity : ComponentActivity() {
                 setPadding(0, dp(10), 0, dp(4))
             })
 
+            if (includePowerCard) {
+                content.addView(
+                    buildPowerSmoothingPickerCard(
+                        slotIndex = slotIndex,
+                        settings = settings,
+                        currentSlots = currentSlots,
+                        currentMetric = currentMetric,
+                        onApplied = { dialog?.dismiss() },
+                    ),
+                )
+            }
+
             for (metric in metrics) {
+                if (metric == TileMetric.CADENCE) {
+                    content.addView(
+                        buildShortSmoothingPickerCard(
+                            slotIndex = slotIndex,
+                            metric = TileMetric.CADENCE,
+                            initialSmoothing = settings.cadenceSmoothing,
+                            icon = KarooSmoothingSlider.ThumbIcon.CADENCE,
+                            currentSlots = currentSlots,
+                            currentMetric = currentMetric,
+                            onApply = { chosenSmoothing ->
+                                settingsStore.update { it.copy(cadenceSmoothing = chosenSmoothing) }
+                                applySlotMetricChange(slotIndex, TileMetric.CADENCE)
+                                dialog?.dismiss()
+                            },
+                        ),
+                    )
+                    continue
+                }
+                if (metric == TileMetric.SPEED) {
+                    content.addView(
+                        buildShortSmoothingPickerCard(
+                            slotIndex = slotIndex,
+                            metric = TileMetric.SPEED,
+                            initialSmoothing = settings.speedSmoothing,
+                            icon = KarooSmoothingSlider.ThumbIcon.SPEED,
+                            currentSlots = currentSlots,
+                            currentMetric = currentMetric,
+                            onApply = { chosenSmoothing ->
+                                settingsStore.update { it.copy(speedSmoothing = chosenSmoothing) }
+                                applySlotMetricChange(slotIndex, TileMetric.SPEED)
+                                dialog?.dismiss()
+                            },
+                        ),
+                    )
+                    continue
+                }
+
                 val existingIdx = currentSlots.indexOf(metric)
                 val isCurrent = metric == currentMetric
                 val row = LinearLayout(this).apply {
@@ -586,7 +670,7 @@ class MainActivity : ComponentActivity() {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 leftCol.addView(TextView(this).apply {
-                    text = metric.dynamicShortLabel(settings.powerSmoothing)
+                    text = metric.dynamicShortLabel(settings)
                     setTextColor(if (isCurrent) Color.parseColor("#4ADE80") else Color.WHITE)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                     typeface = Typeface.DEFAULT_BOLD
@@ -648,6 +732,280 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
 
+    private fun buildPowerSmoothingPickerCard(
+        slotIndex: Int,
+        settings: CockpitSettings,
+        currentSlots: List<TileMetric>,
+        currentMetric: TileMetric,
+        onApplied: () -> Unit,
+    ): View {
+        val useSwappablePower = !editingWorkoutGrid && settings.defaultNormalPrimary != NormalPrimaryMetric.POWER
+        var selectedSmoothing = currentMetric.fixedPowerSmoothing() ?: settings.powerSmoothing
+
+        fun resolvedTargetMetric(smoothing: PowerSmoothing): TileMetric =
+            if (useSwappablePower) TileMetric.POWER else smoothing.toFixedTileMetric()
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6) }
+            val padH = dp(10)
+            val padV = dp(9)
+            setPadding(padH, padV, padH, dp(6))
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+        }
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val titleView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val descView = TextView(this).apply {
+            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        }
+        leftCol.addView(titleView)
+        leftCol.addView(descView)
+        headerRow.addView(leftCol)
+
+        val badgeView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(6), 0, dp(8), 0)
+        }
+        headerRow.addView(badgeView)
+
+        val selectBtn = Button(this).apply {
+            text = getString(R.string.picker_select_btn)
+            setTextColor(Color.parseColor("#0B0D10"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#14C23A"))
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        headerRow.addView(selectBtn)
+        card.addView(headerRow)
+
+        val slider = KarooSmoothingSlider(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) }
+        }
+        card.addView(slider)
+
+        fun refreshCard() {
+            val targetMetric = resolvedTargetMetric(selectedSmoothing)
+            val isCurrent = targetMetric == currentMetric
+            val existingIdx = currentSlots.indexOf(targetMetric)
+            card.background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                if (isCurrent) {
+                    setColor(Color.parseColor("#132F21"))
+                    setStroke(dp(1), Color.parseColor("#14C23A"))
+                } else {
+                    setColor(Color.parseColor("#1B212C"))
+                    setStroke(dp(1), Color.parseColor("#2E3746"))
+                }
+            }
+            titleView.text = selectedSmoothing.tileLabel
+            titleView.setTextColor(if (isCurrent) Color.parseColor("#4ADE80") else Color.WHITE)
+            descView.text = if (selectedSmoothing == PowerSmoothing.S0) {
+                getString(R.string.smoothing_desc_instant)
+            } else {
+                getString(R.string.smoothing_desc_rolling, selectedSmoothing.shortLabel)
+            }
+            val badgeText = when {
+                isCurrent -> getString(R.string.picker_badge_current)
+                existingIdx >= 0 -> getString(R.string.picker_badge_swap_slot, existingIdx + 1)
+                useSwappablePower -> getString(R.string.tile_badge_swappable)
+                else -> ""
+            }
+            badgeView.text = badgeText
+            badgeView.visibility = if (badgeText.isNotEmpty()) View.VISIBLE else View.GONE
+            badgeView.setTextColor(
+                when {
+                    isCurrent -> Color.parseColor("#4ADE80")
+                    existingIdx >= 0 -> Color.parseColor("#FACC15")
+                    else -> Color.parseColor("#38BDF8")
+                },
+            )
+        }
+
+        val applyAction = {
+            if (useSwappablePower) {
+                settingsStore.update { it.copy(powerSmoothing = selectedSmoothing) }
+                applySlotMetricChange(slotIndex, TileMetric.POWER)
+            } else {
+                applySlotMetricChange(slotIndex, selectedSmoothing.toFixedTileMetric())
+            }
+            onApplied()
+        }
+        headerRow.setOnClickListener { applyAction() }
+        selectBtn.setOnClickListener { applyAction() }
+
+        slider.configure(
+            stopLabels = PowerSmoothing.entries.map { it.shortLabel },
+            selectedIdx = selectedSmoothing.ordinal,
+            icon = KarooSmoothingSlider.ThumbIcon.POWER,
+        ) { idx ->
+            selectedSmoothing = PowerSmoothing.entries.getOrNull(idx) ?: return@configure
+            refreshCard()
+        }
+        refreshCard()
+        return card
+    }
+
+    private fun buildShortSmoothingPickerCard(
+        slotIndex: Int,
+        metric: TileMetric,
+        initialSmoothing: ShortSmoothing,
+        icon: KarooSmoothingSlider.ThumbIcon,
+        currentSlots: List<TileMetric>,
+        currentMetric: TileMetric,
+        onApply: (ShortSmoothing) -> Unit,
+    ): View {
+        var selectedSmoothing = initialSmoothing
+        val isCurrent = metric == currentMetric
+        val existingIdx = currentSlots.indexOf(metric)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6) }
+            val padH = dp(10)
+            val padV = dp(9)
+            setPadding(padH, padV, padH, dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                if (isCurrent) {
+                    setColor(Color.parseColor("#132F21"))
+                    setStroke(dp(1), Color.parseColor("#14C23A"))
+                } else {
+                    setColor(Color.parseColor("#1B212C"))
+                    setStroke(dp(1), Color.parseColor("#2E3746"))
+                }
+            }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+        }
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val titleView = TextView(this).apply {
+            setTextColor(if (isCurrent) Color.parseColor("#4ADE80") else Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val descView = TextView(this).apply {
+            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        }
+        leftCol.addView(titleView)
+        leftCol.addView(descView)
+        headerRow.addView(leftCol)
+
+        val badgeText = when {
+            isCurrent -> getString(R.string.picker_badge_current)
+            existingIdx >= 0 -> getString(R.string.picker_badge_swap_slot, existingIdx + 1)
+            !editingWorkoutGrid && metric.primaryEquivalent != null -> getString(R.string.tile_badge_swappable)
+            else -> ""
+        }
+        if (badgeText.isNotEmpty()) {
+            headerRow.addView(TextView(this).apply {
+                text = badgeText
+                setTextColor(
+                    when {
+                        isCurrent -> Color.parseColor("#4ADE80")
+                        existingIdx >= 0 -> Color.parseColor("#FACC15")
+                        else -> Color.parseColor("#38BDF8")
+                    },
+                )
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(6), 0, dp(8), 0)
+            })
+        }
+
+        val selectBtn = Button(this).apply {
+            text = getString(R.string.picker_select_btn)
+            setTextColor(Color.parseColor("#0B0D10"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#14C23A"))
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        headerRow.addView(selectBtn)
+        card.addView(headerRow)
+
+        val slider = KarooSmoothingSlider(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) }
+        }
+        card.addView(slider)
+
+        fun refreshLabels() {
+            titleView.text = if (metric == TileMetric.CADENCE) {
+                selectedSmoothing.cadenceTileLabel
+            } else {
+                selectedSmoothing.speedTileLabel
+            }
+            descView.text = if (selectedSmoothing == ShortSmoothing.S0) {
+                getString(R.string.smoothing_desc_instant)
+            } else {
+                getString(R.string.smoothing_desc_rolling, selectedSmoothing.shortLabel)
+            }
+        }
+
+        headerRow.setOnClickListener { onApply(selectedSmoothing) }
+        selectBtn.setOnClickListener { onApply(selectedSmoothing) }
+
+        slider.configure(
+            stopLabels = ShortSmoothing.entries.map { it.shortLabel },
+            selectedIdx = selectedSmoothing.ordinal,
+            icon = icon,
+        ) { idx ->
+            selectedSmoothing = ShortSmoothing.entries.getOrNull(idx) ?: return@configure
+            refreshLabels()
+        }
+        refreshLabels()
+        return card
+    }
+
     private fun applySlotMetricChange(slotIndex: Int, chosen: TileMetric) {
         if (editingWorkoutGrid) {
             settingsStore.update { s ->
@@ -700,7 +1058,7 @@ class MainActivity : ComponentActivity() {
         if (nextPrimary == currentActive) return
 
         previewActivePrimary = nextPrimary
-        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary, settings.powerSmoothing)
+        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary, settings)
         previewAnimJob?.cancel()
         previewAnimJob = lifecycleScope.launch {
             val frames = floatArrayOf(0.20f, 0.52f, 0.84f)
@@ -765,7 +1123,6 @@ class MainActivity : ComponentActivity() {
             DemoScenario.UNTIL_LAP -> getString(R.string.scenario_until_lap)
         }
 
-        powerSmoothingText.text = getString(R.string.power_smoothing_value, settings.powerSmoothing.shortLabel)
         val activePreset = matchingPreset(settings)
         presetValueText.text = if (activePreset != null) {
             localizedPresetName(activePreset)
@@ -779,11 +1136,63 @@ class MainActivity : ComponentActivity() {
         }
 
         normalPrimaryText.text = when (settings.defaultNormalPrimary) {
-            NormalPrimaryMetric.POWER -> getString(R.string.primary_power_smoothed, settings.powerSmoothing.shortLabel)
+            NormalPrimaryMetric.POWER -> if (settings.powerSmoothing == PowerSmoothing.S0) {
+                getString(R.string.primary_power_instant)
+            } else {
+                getString(R.string.primary_power_smoothed, settings.powerSmoothing.shortLabel)
+            }
             NormalPrimaryMetric.HEART_RATE -> getString(R.string.primary_heart_rate)
-            NormalPrimaryMetric.CADENCE -> getString(R.string.primary_cadence_3s)
-            NormalPrimaryMetric.SPEED -> getString(R.string.primary_speed)
+            NormalPrimaryMetric.CADENCE -> if (settings.cadenceSmoothing == ShortSmoothing.S0) {
+                getString(R.string.primary_cadence_instant)
+            } else {
+                getString(R.string.primary_cadence_smoothed, settings.cadenceSmoothing.shortLabel)
+            }
+            NormalPrimaryMetric.SPEED -> if (settings.speedSmoothing == ShortSmoothing.S0) {
+                getString(R.string.primary_speed_instant)
+            } else {
+                getString(R.string.primary_speed_smoothed, settings.speedSmoothing.shortLabel)
+            }
         }
+
+        when (settings.defaultNormalPrimary) {
+            NormalPrimaryMetric.POWER -> {
+                primarySmoothingContainer.visibility = View.VISIBLE
+                primarySmoothingSlider.configure(
+                    stopLabels = PowerSmoothing.entries.map { it.shortLabel },
+                    selectedIdx = settings.powerSmoothing.ordinal,
+                    icon = KarooSmoothingSlider.ThumbIcon.POWER,
+                ) { idx ->
+                    val chosen = PowerSmoothing.entries.getOrNull(idx) ?: return@configure
+                    settingsStore.update { it.copy(powerSmoothing = chosen) }
+                }
+            }
+            NormalPrimaryMetric.CADENCE -> {
+                primarySmoothingContainer.visibility = View.VISIBLE
+                primarySmoothingSlider.configure(
+                    stopLabels = ShortSmoothing.entries.map { it.shortLabel },
+                    selectedIdx = settings.cadenceSmoothing.ordinal,
+                    icon = KarooSmoothingSlider.ThumbIcon.CADENCE,
+                ) { idx ->
+                    val chosen = ShortSmoothing.entries.getOrNull(idx) ?: return@configure
+                    settingsStore.update { it.copy(cadenceSmoothing = chosen) }
+                }
+            }
+            NormalPrimaryMetric.SPEED -> {
+                primarySmoothingContainer.visibility = View.VISIBLE
+                primarySmoothingSlider.configure(
+                    stopLabels = ShortSmoothing.entries.map { it.shortLabel },
+                    selectedIdx = settings.speedSmoothing.ordinal,
+                    icon = KarooSmoothingSlider.ThumbIcon.SPEED,
+                ) { idx ->
+                    val chosen = ShortSmoothing.entries.getOrNull(idx) ?: return@configure
+                    settingsStore.update { it.copy(speedSmoothing = chosen) }
+                }
+            }
+            NormalPrimaryMetric.HEART_RATE -> {
+                primarySmoothingContainer.visibility = View.GONE
+            }
+        }
+
         tapToFocusText.text = getString(
             if (settings.tapToFocusEnabled) R.string.tap_to_focus_enabled else R.string.tap_to_focus_disabled,
         )
@@ -794,6 +1203,8 @@ class MainActivity : ComponentActivity() {
             tileReorderGrid.setTiles(
                 newTiles = CockpitSettings.resolveWorkoutSlots(settings.workoutTileOrder),
                 smoothing = settings.powerSmoothing,
+                cadSmoothing = settings.cadenceSmoothing,
+                spdSmoothing = settings.speedSmoothing,
                 showSwappable = false,
             )
             resetTilesBtn.text = getString(R.string.btn_reset_workout)
@@ -801,6 +1212,8 @@ class MainActivity : ComponentActivity() {
             tileReorderGrid.setTiles(
                 newTiles = CockpitSettings.resolveNormalHomeSlots(settings.defaultNormalPrimary, settings.normalTileOrder),
                 smoothing = settings.powerSmoothing,
+                cadSmoothing = settings.cadenceSmoothing,
+                spdSmoothing = settings.speedSmoothing,
                 showSwappable = true,
             )
             resetTilesBtn.text = getString(R.string.btn_reset_normal)
@@ -810,6 +1223,15 @@ class MainActivity : ComponentActivity() {
             ThemePreference.AUTO -> getString(R.string.theme_auto)
             ThemePreference.LIGHT -> getString(R.string.theme_light)
             ThemePreference.DARK -> getString(R.string.theme_dark)
+        }
+        val workoutSmoothIdx = PowerSmoothing.WORKOUT_OPTIONS.indexOf(settings.workoutPowerSmoothing).coerceAtLeast(0)
+        workoutPowerSmoothingSlider.configure(
+            stopLabels = PowerSmoothing.WORKOUT_OPTIONS.map { it.shortLabel },
+            selectedIdx = workoutSmoothIdx,
+            icon = KarooSmoothingSlider.ThumbIcon.POWER,
+        ) { idx ->
+            val chosen = PowerSmoothing.WORKOUT_OPTIONS.getOrNull(idx) ?: return@configure
+            settingsStore.update { it.copy(workoutPowerSmoothing = chosen) }
         }
         powerTolText.text = "±${settings.powerToleranceWatts} W"
         hrTolText.text = "±${settings.hrToleranceBpm} bpm"
@@ -859,6 +1281,8 @@ class MainActivity : ComponentActivity() {
             TileMetric.POWER_5S -> R.string.metric_power_5s
             TileMetric.POWER_10S -> R.string.metric_power_10s
             TileMetric.POWER_30S -> R.string.metric_power_30s
+            TileMetric.POWER_20M -> R.string.metric_power_20m
+            TileMetric.POWER_1HR -> R.string.metric_power_1hr
             TileMetric.AVG_POWER -> R.string.metric_avg_power
             TileMetric.NP -> R.string.metric_np
             TileMetric.W_PER_KG -> R.string.metric_w_per_kg
