@@ -4,8 +4,10 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
 import com.karoocockpit.domain.CockpitEngine
+import com.karoocockpit.domain.CockpitSettings
 import com.karoocockpit.domain.CockpitSnapshot
 import com.karoocockpit.domain.NormalPrimaryMetric
+import com.karoocockpit.domain.PowerSmoothing
 import com.karoocockpit.domain.PrimaryMetricType
 import com.karoocockpit.domain.RampTracker
 import com.karoocockpit.domain.RawTelemetryInput
@@ -13,9 +15,13 @@ import com.karoocockpit.domain.RawWorkoutInput
 import com.karoocockpit.domain.RideRecordingState
 import com.karoocockpit.domain.StepMetricAccumulator
 import com.karoocockpit.domain.SwapTransitionEffect
+import com.karoocockpit.domain.TileMetric
 import com.karoocockpit.domain.TypedTargetInput
 import com.karoocockpit.domain.WorkoutPlayState
 import com.karoocockpit.domain.ZoneBound
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataPoint
 import io.hammerhead.karooext.models.DataType
@@ -51,14 +57,20 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     private val rampTracker = RampTracker()
 
     private var karooSystem: KarooSystemService? = null
+    private var isKarooConnected = false
     private val consumerIds = ArrayList<String>()
+    private val optionalConsumerIds = LinkedHashMap<String, String>()
     private var activeViewCount = 0
     private var tickerJob: Job? = null
 
     @Volatile private var rideState: RideRecordingState = RideRecordingState.IDLE
     @Volatile private var isMetricUnits: Boolean = true
+    @Volatile private var isMetricElevation: Boolean = true
+    @Volatile private var isMetricTemperature: Boolean = true
     @Volatile private var isSystemNightMode: Boolean = isContextNightMode()
     @Volatile private var ftpWatts: Int = 240
+    @Volatile private var riderWeightKg: Double? = null
+    @Volatile private var maxHrBpm: Int? = null
     @Volatile private var powerZones: List<ZoneBound> = emptyList()
     @Volatile private var heartRateZones: List<ZoneBound> = emptyList()
 
@@ -69,14 +81,39 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var power1sWatts: Int? = null
     @Volatile private var power1sAvailable: Boolean = false
     @Volatile private var power1sEverConnected: Boolean = false
+    @Volatile private var power5sWatts: Int? = null
+    @Volatile private var power5sAvailable: Boolean = false
+    @Volatile private var power5sEverConnected: Boolean = false
+    @Volatile private var power10sWatts: Int? = null
+    @Volatile private var power10sAvailable: Boolean = false
+    @Volatile private var power10sEverConnected: Boolean = false
+    @Volatile private var power30sWatts: Int? = null
+    @Volatile private var power30sAvailable: Boolean = false
+    @Volatile private var power30sEverConnected: Boolean = false
+    @Volatile private var avgPowerWatts: Int? = null
+    @Volatile private var avgPowerAvailable: Boolean = false
+    @Volatile private var normalizedPowerWatts: Int? = null
+    @Volatile private var normalizedPowerAvailable: Boolean = false
+    @Volatile private var powerToWeightWkg: Double? = null
+    @Volatile private var percentFtp: Double? = null
+    @Volatile private var intensityFactor: Double? = null
+    @Volatile private var tss: Double? = null
+    @Volatile private var energyKj: Double? = null
     @Volatile private var heartRateBpm: Int? = null
     @Volatile private var hrAvailable: Boolean = false
+    @Volatile private var avgHrBpm: Int? = null
+    @Volatile private var avgHrAvailable: Boolean = false
+    @Volatile private var lapAvgHrBpm: Int? = null
+    @Volatile private var lapAvgHrAvailable: Boolean = false
+    @Volatile private var percentMaxHr: Double? = null
     @Volatile private var cadence3sRpm: Int? = null
     @Volatile private var cadence3sAvailable: Boolean = false
     @Volatile private var cadence3sEverConnected: Boolean = false
     @Volatile private var cadence1sRpm: Int? = null
     @Volatile private var cadence1sAvailable: Boolean = false
     @Volatile private var cadence1sEverConnected: Boolean = false
+    @Volatile private var avgCadenceRpm: Int? = null
+    @Volatile private var avgCadenceAvailable: Boolean = false
     @Volatile private var lapAvgPowerWatts: Int? = null
     @Volatile private var lapAvgPowerAvailable: Boolean = false
     @Volatile private var lapNpWatts: Int? = null
@@ -84,7 +121,20 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     @Volatile private var speedMps: Double? = null
     @Volatile private var speedAvailable: Boolean = false
     @Volatile private var speedEverConnected: Boolean = false
+    @Volatile private var avgSpeedMps: Double? = null
+    @Volatile private var avgSpeedAvailable: Boolean = false
+    @Volatile private var distanceMeters: Double? = null
+    @Volatile private var lapDistanceMeters: Double? = null
+    @Volatile private var distanceToDestMeters: Double? = null
+    @Volatile private var rideTimeMs: Long? = null
+    @Volatile private var elapsedTimeMs: Long? = null
     @Volatile private var lapElapsedMs: Long? = null
+    @Volatile private var gradePercent: Double? = null
+    @Volatile private var elevationGainMeters: Double? = null
+    @Volatile private var altitudeMeters: Double? = null
+    @Volatile private var vamMetersPerHour: Double? = null
+    @Volatile private var batteryPercent: Int? = null
+    @Volatile private var temperatureCelsius: Double? = null
 
     // Native workout state
     @Volatile private var workoutState: WorkoutPlayState = WorkoutPlayState.NONE
@@ -122,6 +172,7 @@ class CockpitRideRepository private constructor(private val appContext: Context)
                     activeNormalPrimary = settings.defaultNormalPrimary
                     swapTransition = null
                 }
+                syncOptionalStreamsIfConnected(settings)
                 recomputeSnapshot(forceEmit = true)
             }
         }
@@ -142,7 +193,7 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         if (nextPrimary == activeNormalPrimary) return
 
         activeNormalPrimary = nextPrimary
-        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary)
+        val badgeLabel = CockpitEngine.normalDialLabel(nextPrimary, settings.powerSmoothing)
         Timber.i("KarooCockpit tap-to-focus slot=$slotIndex -> $nextPrimary")
 
         swapAnimJob?.cancel()
@@ -211,6 +262,7 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         karooSystem = service
         service.connect { connected ->
             Timber.i("KarooCockpit connected=$connected")
+            isKarooConnected = connected
             if (connected) {
                 registerConsumers(service)
             }
@@ -219,6 +271,11 @@ class CockpitRideRepository private constructor(private val appContext: Context)
 
     private fun stopKarooConnection() {
         val service = karooSystem ?: return
+        isKarooConnected = false
+        synchronized(optionalConsumerIds) {
+            optionalConsumerIds.values.forEach { id -> runCatching { service.removeConsumer(id) } }
+            optionalConsumerIds.clear()
+        }
         consumerIds.forEach { id -> runCatching { service.removeConsumer(id) } }
         consumerIds.clear()
         runCatching { service.disconnect() }
@@ -226,12 +283,20 @@ class CockpitRideRepository private constructor(private val appContext: Context)
     }
 
     private fun registerConsumers(service: KarooSystemService) {
+        synchronized(optionalConsumerIds) {
+            optionalConsumerIds.values.forEach { id -> runCatching { service.removeConsumer(id) } }
+            optionalConsumerIds.clear()
+        }
         consumerIds.forEach { id -> runCatching { service.removeConsumer(id) } }
         consumerIds.clear()
 
         consumerIds += service.addConsumer<UserProfile>(UserProfile.Params) { profile ->
             isMetricUnits = profile.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.METRIC
+            isMetricElevation = profile.preferredUnit.elevation == UserProfile.PreferredUnit.UnitType.METRIC
+            isMetricTemperature = profile.preferredUnit.temperature == UserProfile.PreferredUnit.UnitType.METRIC
             ftpWatts = profile.ftp.coerceAtLeast(100)
+            riderWeightKg = profile.weight.toDouble().takeIf { it.isFinite() && it > 20.0 }
+            maxHrBpm = profile.maxHr.takeIf { it > 60 }
             powerZones = profile.powerZones.map { ZoneBound(it.min, it.max) }
             heartRateZones = profile.heartRateZones.map { ZoneBound(it.min, it.max) }
             recomputeSnapshot()
@@ -454,6 +519,244 @@ class CockpitRideRepository private constructor(private val appContext: Context)
                 else -> fallbackPrimaryType
             }
         }
+
+        syncOptionalStreams(service, settingsStore.settings.value)
+    }
+
+    private fun syncOptionalStreamsIfConnected(settings: CockpitSettings) {
+        val service = karooSystem ?: return
+        if (!isKarooConnected) return
+        syncOptionalStreams(service, settings)
+    }
+
+    private fun requiredOptionalDataTypes(settings: CockpitSettings): Set<String> {
+        val needed = LinkedHashSet<String>()
+        when (settings.powerSmoothing) {
+            PowerSmoothing.S5 -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_POWER
+            PowerSmoothing.S10 -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_POWER
+            PowerSmoothing.S30 -> needed += DataType.Type.SMOOTHED_30S_AVERAGE_POWER
+            else -> Unit
+        }
+        val allTiles = settings.normalTileOrder + settings.workoutTileOrder
+        for (metric in allTiles) {
+            when (metric) {
+                TileMetric.POWER_5S -> needed += DataType.Type.SMOOTHED_5S_AVERAGE_POWER
+                TileMetric.POWER_10S -> needed += DataType.Type.SMOOTHED_10S_AVERAGE_POWER
+                TileMetric.POWER_30S -> needed += DataType.Type.SMOOTHED_30S_AVERAGE_POWER
+                TileMetric.AVG_POWER -> needed += DataType.Type.AVERAGE_POWER
+                TileMetric.NP -> needed += DataType.Type.NORMALIZED_POWER
+                TileMetric.W_PER_KG -> needed += DataType.Type.POWER_TO_WEIGHT
+                TileMetric.PERCENT_FTP -> needed += DataType.Type.PERCENT_MAX_FTP
+                TileMetric.IF -> needed += DataType.Type.INTENSITY_FACTOR
+                TileMetric.TSS -> needed += DataType.Type.TRAINING_STRESS_SCORE
+                TileMetric.ENERGY_KJ -> needed += DataType.Type.ENERGY_OUTPUT
+                TileMetric.AVG_HR -> needed += DataType.Type.AVERAGE_HR
+                TileMetric.LAP_AVG_HR -> needed += DataType.Type.AVERAGE_LAP_HR
+                TileMetric.PERCENT_MAX_HR -> needed += DataType.Type.PERCENT_MAX_HR
+                TileMetric.AVG_CADENCE -> needed += DataType.Type.AVERAGE_CADENCE
+                TileMetric.AVG_SPEED -> needed += DataType.Type.AVERAGE_SPEED
+                TileMetric.DISTANCE -> needed += DataType.Type.DISTANCE
+                TileMetric.LAP_DISTANCE -> needed += DataType.Type.DISTANCE_LAP
+                TileMetric.DIST_REMAINING -> needed += DataType.Type.DISTANCE_TO_DESTINATION
+                TileMetric.RIDE_TIME -> needed += DataType.Type.RIDE_TIME
+                TileMetric.ELAPSED_TIME -> needed += DataType.Type.ELAPSED_TIME
+                TileMetric.GRADE -> needed += DataType.Type.ELEVATION_GRADE
+                TileMetric.ELEVATION_GAIN -> needed += DataType.Type.ELEVATION_GAIN
+                TileMetric.ALTITUDE -> needed += DataType.Type.PRESSURE_ELEVATION_CORRECTION
+                TileMetric.VAM -> needed += DataType.Type.AVERAGE_VERTICAL_SPEED_30S
+                TileMetric.BATTERY -> needed += DataType.Type.BATTERY_PERCENT
+                TileMetric.TEMPERATURE -> needed += DataType.Type.TEMPERATURE
+                else -> Unit
+            }
+        }
+        return needed
+    }
+
+    private fun syncOptionalStreams(service: KarooSystemService, settings: CockpitSettings) {
+        val desired = requiredOptionalDataTypes(settings)
+        synchronized(optionalConsumerIds) {
+            val toRemove = optionalConsumerIds.keys.filter { it !in desired }
+            for (typeId in toRemove) {
+                optionalConsumerIds.remove(typeId)?.let { cid ->
+                    runCatching { service.removeConsumer(cid) }
+                }
+            }
+            for (typeId in desired) {
+                if (typeId !in optionalConsumerIds) {
+                    val cid = subscribeOptionalStream(service, typeId)
+                    if (cid != null) {
+                        optionalConsumerIds[typeId] = cid
+                    }
+                }
+            }
+        }
+    }
+
+    private fun subscribeOptionalStream(service: KarooSystemService, typeId: String): String? {
+        return when (typeId) {
+            DataType.Type.SMOOTHED_5S_AVERAGE_POWER -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        power5sEverConnected = true
+                        power5sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SMOOTHED_5S_AVERAGE_POWER]
+                            ?: state.dataPoint.values[DataType.Field.POWER]
+                            ?: state.dataPoint.singleValue
+                        power5sWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        power5sAvailable = power5sEverConnected
+                        power5sWatts = if (power5sEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        power5sEverConnected = false
+                        power5sAvailable = false
+                        power5sWatts = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_10S_AVERAGE_POWER -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        power10sEverConnected = true
+                        power10sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SMOOTHED_10S_AVERAGE_POWER]
+                            ?: state.dataPoint.values[DataType.Field.POWER]
+                            ?: state.dataPoint.singleValue
+                        power10sWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        power10sAvailable = power10sEverConnected
+                        power10sWatts = if (power10sEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        power10sEverConnected = false
+                        power10sAvailable = false
+                        power10sWatts = null
+                    }
+                }
+            }
+            DataType.Type.SMOOTHED_30S_AVERAGE_POWER -> addStreamStateConsumer(service, typeId) { state ->
+                when (state) {
+                    is StreamState.Streaming -> {
+                        power30sEverConnected = true
+                        power30sAvailable = true
+                        val raw = state.dataPoint.values[DataType.Field.SMOOTHED_30S_AVERAGE_POWER]
+                            ?: state.dataPoint.values[DataType.Field.POWER]
+                            ?: state.dataPoint.singleValue
+                        power30sWatts = raw?.takeIf { it.isFinite() }?.roundToInt()?.coerceAtLeast(0) ?: 0
+                    }
+                    is StreamState.Idle -> {
+                        power30sAvailable = power30sEverConnected
+                        power30sWatts = if (power30sEverConnected) 0 else null
+                    }
+                    is StreamState.NotAvailable, is StreamState.Searching -> {
+                        power30sEverConnected = false
+                        power30sAvailable = false
+                        power30sWatts = null
+                    }
+                }
+            }
+            DataType.Type.AVERAGE_POWER -> addDataPointConsumer(service, typeId) { dp ->
+                avgPowerAvailable = dp != null
+                avgPowerWatts = dp?.let { (it.values[DataType.Field.AVERAGE_POWER] ?: it.values[DataType.Field.POWER] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
+            }
+            DataType.Type.NORMALIZED_POWER -> addDataPointConsumer(service, typeId) { dp ->
+                normalizedPowerAvailable = dp != null
+                normalizedPowerWatts = dp?.let { (it.values[DataType.Field.NORMALIZED_POWER] ?: it.values[DataType.Field.POWER] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
+            }
+            DataType.Type.POWER_TO_WEIGHT -> addDataPointConsumer(service, typeId) { dp ->
+                powerToWeightWkg = dp?.let { (it.values[DataType.Field.POWER_TO_WEIGHT] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.PERCENT_MAX_FTP -> addDataPointConsumer(service, typeId) { dp ->
+                percentFtp = dp?.let { (it.values[DataType.Field.PERCENT_MAX_FTP] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.INTENSITY_FACTOR -> addDataPointConsumer(service, typeId) { dp ->
+                intensityFactor = dp?.let { (it.values[DataType.Field.INTENSITY_FACTOR] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.TRAINING_STRESS_SCORE -> addDataPointConsumer(service, typeId) { dp ->
+                tss = dp?.let { (it.values[DataType.Field.TRAINING_STRESS_SCORE] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.ENERGY_OUTPUT -> addDataPointConsumer(service, typeId) { dp ->
+                energyKj = dp?.let { (it.values[DataType.Field.ENERGY_OUTPUT] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.AVERAGE_HR -> addDataPointConsumer(service, typeId) { dp ->
+                avgHrAvailable = dp != null
+                avgHrBpm = dp?.let { (it.values[DataType.Field.AVG_HR] ?: it.values[DataType.Field.HEART_RATE] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
+            }
+            DataType.Type.AVERAGE_LAP_HR -> addDataPointConsumer(service, typeId) { dp ->
+                lapAvgHrAvailable = dp != null
+                lapAvgHrBpm = dp?.let { (it.values[DataType.Field.AVG_HR] ?: it.values[DataType.Field.HEART_RATE] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
+            }
+            DataType.Type.PERCENT_MAX_HR -> addDataPointConsumer(service, typeId) { dp ->
+                percentMaxHr = dp?.let { (it.values[DataType.Field.PERCENT_MAX_HR] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.AVERAGE_CADENCE -> addDataPointConsumer(service, typeId) { dp ->
+                avgCadenceAvailable = dp != null
+                avgCadenceRpm = dp?.let { (it.values[DataType.Field.AVERAGE_CADENCE] ?: it.values[DataType.Field.CADENCE] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt() }
+            }
+            DataType.Type.AVERAGE_SPEED -> addDataPointConsumer(service, typeId) { dp ->
+                avgSpeedAvailable = dp != null
+                avgSpeedMps = dp?.let { (it.values[DataType.Field.AVERAGE_SPEED] ?: it.values[DataType.Field.SPEED] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.DISTANCE -> addDataPointConsumer(service, typeId) { dp ->
+                distanceMeters = dp?.let { (it.values[DataType.Field.DISTANCE] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.DISTANCE_LAP -> addDataPointConsumer(service, typeId) { dp ->
+                lapDistanceMeters = dp?.let { (it.values[DataType.Field.DISTANCE] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.DISTANCE_TO_DESTINATION -> addDataPointConsumer(service, typeId) { dp ->
+                distanceToDestMeters = dp?.let { (it.values[DataType.Field.DISTANCE_TO_DESTINATION] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+            }
+            DataType.Type.RIDE_TIME -> addDataPointConsumer(service, typeId) { dp ->
+                rideTimeMs = dp?.let { (it.values[DataType.Field.RIDE_TIME] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 }?.toLong() }
+            }
+            DataType.Type.ELAPSED_TIME -> addDataPointConsumer(service, typeId) { dp ->
+                elapsedTimeMs = dp?.let { (it.values[DataType.Field.ELAPSED_TIME] ?: it.singleValue)?.takeIf { v -> v.isFinite() && v >= 0.0 }?.toLong() }
+            }
+            DataType.Type.ELEVATION_GRADE -> addDataPointConsumer(service, typeId) { dp ->
+                gradePercent = dp?.let { (it.values[DataType.Field.ELEVATION_GRADE] ?: it.singleValue)?.takeIf { v -> v.isFinite() } }
+            }
+            DataType.Type.ELEVATION_GAIN -> addDataPointConsumer(service, typeId) { dp ->
+                elevationGainMeters = dp?.let { (it.values[DataType.Field.ELEVATION_GAIN] ?: it.singleValue)?.takeIf { v -> v.isFinite() } }
+            }
+            DataType.Type.PRESSURE_ELEVATION_CORRECTION -> addDataPointConsumer(service, typeId) { dp ->
+                altitudeMeters = dp?.let { (it.values[DataType.Field.PRESSURE_ELEVATION] ?: it.singleValue)?.takeIf { v -> v.isFinite() } }
+            }
+            DataType.Type.AVERAGE_VERTICAL_SPEED_30S -> addDataPointConsumer(service, typeId) { dp ->
+                vamMetersPerHour = dp?.let { (it.values[DataType.Field.VERTICAL_SPEED] ?: it.singleValue)?.takeIf { v -> v.isFinite() } }
+            }
+            DataType.Type.BATTERY_PERCENT -> addDataPointConsumer(service, typeId) { dp ->
+                batteryPercent = dp?.let { (it.values[DataType.Field.BATTERY_PERCENT] ?: it.singleValue)?.takeIf { v -> v.isFinite() }?.roundToInt()?.coerceIn(0, 100) }
+            }
+            DataType.Type.TEMPERATURE -> addDataPointConsumer(service, typeId) { dp ->
+                temperatureCelsius = dp?.let { (it.values[DataType.Field.TEMPERATURE] ?: it.singleValue)?.takeIf { v -> v.isFinite() } }
+            }
+            else -> null
+        }
+    }
+
+    private fun addStreamStateConsumer(
+        service: KarooSystemService,
+        dataTypeId: String,
+        onState: (StreamState) -> Unit,
+    ): String {
+        return service.addConsumer<OnStreamState>(
+            OnStreamState.StartStreaming(dataTypeId),
+        ) { event ->
+            onState(event.state)
+        }
+    }
+
+    private fun addDataPointConsumer(
+        service: KarooSystemService,
+        dataTypeId: String,
+        onDataPoint: (DataPoint?) -> Unit,
+    ): String {
+        return addStreamStateConsumer(service, dataTypeId) { state ->
+            val dp = (state as? StreamState.Streaming)?.dataPoint
+            onDataPoint(dp)
+        }
     }
 
     private fun subscribeStreamState(
@@ -616,26 +919,70 @@ class CockpitRideRepository private constructor(private val appContext: Context)
         val effectiveCadenceAvail = (cadence3sAvailable && cadence3sRpm != null) ||
             (cadence1sAvailable && cadence1sRpm != null)
 
+        val clockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+
         val telemetry = RawTelemetryInput(
             rideState = rideState,
             isMetricUnits = isMetricUnits,
+            isMetricElevation = isMetricElevation,
+            isMetricTemperature = isMetricTemperature,
             isSystemNightMode = isSystemNightMode,
             ftpWatts = ftpWatts,
+            riderWeightKg = riderWeightKg,
+            maxHrBpm = maxHrBpm,
             powerZones = powerZones,
             heartRateZones = heartRateZones,
+            power1sWatts = power1sWatts,
+            isPower1sAvailable = power1sAvailable && power1sWatts != null,
             power3sWatts = effectivePower,
             isPowerAvailable = effectivePowerAvail,
+            power5sWatts = power5sWatts,
+            isPower5sAvailable = power5sAvailable && power5sWatts != null,
+            power10sWatts = power10sWatts,
+            isPower10sAvailable = power10sAvailable && power10sWatts != null,
+            power30sWatts = power30sWatts,
+            isPower30sAvailable = power30sAvailable && power30sWatts != null,
+            avgPowerWatts = avgPowerWatts,
+            isAvgPowerAvailable = avgPowerAvailable && avgPowerWatts != null,
+            normalizedPowerWatts = normalizedPowerWatts,
+            isNormalizedPowerAvailable = normalizedPowerAvailable && normalizedPowerWatts != null,
+            powerToWeightWkg = powerToWeightWkg,
+            percentFtp = percentFtp,
+            intensityFactor = intensityFactor,
+            tss = tss,
+            energyKj = energyKj,
             heartRateBpm = heartRateBpm,
             isHeartRateAvailable = hrAvailable && heartRateBpm != null,
+            avgHrBpm = avgHrBpm,
+            isAvgHrAvailable = avgHrAvailable && avgHrBpm != null,
+            lapAvgHrBpm = lapAvgHrBpm,
+            isLapAvgHrAvailable = lapAvgHrAvailable && lapAvgHrBpm != null,
+            percentMaxHr = percentMaxHr,
             cadence3sRpm = effectiveCadence,
             isCadenceAvailable = effectiveCadenceAvail,
+            avgCadenceRpm = avgCadenceRpm,
+            isAvgCadenceAvailable = avgCadenceAvailable && avgCadenceRpm != null,
             lapAvgPowerWatts = lapAvgPowerWatts,
             isLapAvgPowerAvailable = lapAvgPowerAvailable && lapAvgPowerWatts != null,
             lapNpWatts = lapNpWatts,
             isLapNpAvailable = lapNpAvailable && lapNpWatts != null,
             speedMps = speedMps,
             isSpeedAvailable = speedAvailable && speedMps != null,
+            avgSpeedMps = avgSpeedMps,
+            isAvgSpeedAvailable = avgSpeedAvailable && avgSpeedMps != null,
+            distanceMeters = distanceMeters,
+            lapDistanceMeters = lapDistanceMeters,
+            distanceToDestMeters = distanceToDestMeters,
+            rideTimeMs = rideTimeMs,
+            elapsedTimeMs = elapsedTimeMs,
             lapElapsedMs = lapElapsedMs,
+            clockTimeText = clockText,
+            gradePercent = gradePercent,
+            elevationGainMeters = elevationGainMeters,
+            altitudeMeters = altitudeMeters,
+            vamMetersPerHour = vamMetersPerHour,
+            batteryPercent = batteryPercent,
+            temperatureCelsius = temperatureCelsius,
         )
 
         val workout = RawWorkoutInput(

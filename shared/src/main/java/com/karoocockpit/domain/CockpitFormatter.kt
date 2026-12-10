@@ -46,6 +46,53 @@ object CockpitFormatter {
         return String.format(Locale.US, "%.1f", converted) to unit
     }
 
+    fun formatDistance(meters: Double?, isMetric: Boolean): Pair<String, String> {
+        val unit = if (isMetric) "km" else "mi"
+        if (meters == null || !meters.isFinite() || meters < 0.0) return "—" to unit
+        val value = if (isMetric) meters / 1000.0 else meters / 1609.344
+        val text = when {
+            value >= 100.0 -> String.format(Locale.US, "%.0f", value)
+            value >= 10.0 -> String.format(Locale.US, "%.1f", value)
+            else -> String.format(Locale.US, "%.2f", value)
+        }
+        return text to unit
+    }
+
+    fun formatElevation(meters: Double?, isMetric: Boolean): Pair<String, String> {
+        val unit = if (isMetric) "m" else "ft"
+        if (meters == null || !meters.isFinite()) return "—" to unit
+        val value = if (isMetric) meters else meters * 3.28084
+        return String.format(Locale.US, "%.0f", value) to unit
+    }
+
+    fun formatGrade(gradePercent: Double?): String {
+        if (gradePercent == null || !gradePercent.isFinite()) return "—"
+        return String.format(Locale.US, "%.1f%%", gradePercent)
+    }
+
+    fun formatTemperature(celsius: Double?, isMetric: Boolean): String {
+        if (celsius == null || !celsius.isFinite()) return "—"
+        val value = if (isMetric) celsius else celsius * 9.0 / 5.0 + 32.0
+        return String.format(Locale.US, "%.0f°", value)
+    }
+
+    fun formatWkg(wkg: Double?): String {
+        if (wkg == null || !wkg.isFinite() || wkg < 0.0) return "—"
+        return String.format(Locale.US, "%.2f", wkg)
+    }
+
+    fun formatIntensityFactor(ifValue: Double?): String {
+        if (ifValue == null || !ifValue.isFinite() || ifValue < 0.0) return "—"
+        return String.format(Locale.US, "%.2f", ifValue)
+    }
+
+    fun formatVam(vamMph: Double?, isMetric: Boolean): Pair<String, String> {
+        val unit = if (isMetric) "m/h" else "ft/h"
+        if (vamMph == null || !vamMph.isFinite()) return "—" to unit
+        val value = if (isMetric) vamMph else vamMph * 3.28084
+        return String.format(Locale.US, "%.0f", value.coerceAtLeast(0.0)) to unit
+    }
+
     fun formatPowerZoneName(zoneIdx: Int, totalZones: Int): String {
         if (totalZones >= 7) {
             return when (zoneIdx) {

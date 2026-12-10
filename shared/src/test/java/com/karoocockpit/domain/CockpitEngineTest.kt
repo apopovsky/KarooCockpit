@@ -337,47 +337,47 @@ class CockpitEngineTest {
         // Default home order: [LAP_AVG_POWER, CADENCE, HEART_RATE, LAP_NP, SPEED, LAP_TIME]
         assertEquals(
             listOf(
-                NormalTileMetric.LAP_AVG_POWER,
-                NormalTileMetric.CADENCE,
-                NormalTileMetric.HEART_RATE,
-                NormalTileMetric.LAP_NP,
-                NormalTileMetric.SPEED,
-                NormalTileMetric.LAP_TIME,
+                TileMetric.LAP_AVG_POWER,
+                TileMetric.CADENCE,
+                TileMetric.HEART_RATE,
+                TileMetric.LAP_NP,
+                TileMetric.SPEED,
+                TileMetric.LAP_TIME,
             ),
             CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.POWER),
         )
 
-        // 1. Tap CADENCE (slot 1) -> dial=CADENCE, slot 1 temporarily holds POWER_3S
+        // 1. Tap CADENCE (slot 1) -> dial=CADENCE, slot 1 temporarily holds POWER
         val afterCadTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.POWER, slotIndex = 1)
         assertEquals(NormalPrimaryMetric.CADENCE, afterCadTap)
         assertEquals(
             listOf(
-                NormalTileMetric.LAP_AVG_POWER,
-                NormalTileMetric.POWER_3S,
-                NormalTileMetric.HEART_RATE,
-                NormalTileMetric.LAP_NP,
-                NormalTileMetric.SPEED,
-                NormalTileMetric.LAP_TIME,
+                TileMetric.LAP_AVG_POWER,
+                TileMetric.POWER,
+                TileMetric.HEART_RATE,
+                TileMetric.LAP_NP,
+                TileMetric.SPEED,
+                TileMetric.LAP_TIME,
             ),
             CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.CADENCE),
         )
 
-        // 2. Tap SPEED (slot 4) -> CADENCE returns to slot 1, POWER_3S occupies slot 4
+        // 2. Tap SPEED (slot 4) -> CADENCE returns to slot 1, POWER occupies slot 4
         val afterSpeedTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.CADENCE, slotIndex = 4)
         assertEquals(NormalPrimaryMetric.SPEED, afterSpeedTap)
         assertEquals(
             listOf(
-                NormalTileMetric.LAP_AVG_POWER,
-                NormalTileMetric.CADENCE,
-                NormalTileMetric.HEART_RATE,
-                NormalTileMetric.LAP_NP,
-                NormalTileMetric.POWER_3S,
-                NormalTileMetric.LAP_TIME,
+                TileMetric.LAP_AVG_POWER,
+                TileMetric.CADENCE,
+                TileMetric.HEART_RATE,
+                TileMetric.LAP_NP,
+                TileMetric.POWER,
+                TileMetric.LAP_TIME,
             ),
             CockpitEngine.resolveNormalDisplaySlots(settings, NormalPrimaryMetric.SPEED),
         )
 
-        // 3. Tap POWER_3S (currently in slot 4) -> POWER returns to dial, SPEED returns to slot 4
+        // 3. Tap POWER (currently in slot 4) -> POWER returns to dial, SPEED returns to slot 4
         val afterPowerTap = CockpitEngine.resolveTapOnNormalSlot(settings, NormalPrimaryMetric.SPEED, slotIndex = 4)
         assertEquals(NormalPrimaryMetric.POWER, afterPowerTap)
         assertEquals(
@@ -396,12 +396,12 @@ class CockpitEngineTest {
         assertEquals(NormalPrimaryMetric.SPEED, updated.defaultNormalPrimary)
         assertEquals(
             listOf(
-                NormalTileMetric.LAP_AVG_POWER,
-                NormalTileMetric.CADENCE,
-                NormalTileMetric.HEART_RATE,
-                NormalTileMetric.LAP_NP,
-                NormalTileMetric.POWER_3S,
-                NormalTileMetric.LAP_TIME,
+                TileMetric.LAP_AVG_POWER,
+                TileMetric.CADENCE,
+                TileMetric.HEART_RATE,
+                TileMetric.LAP_NP,
+                TileMetric.POWER,
+                TileMetric.LAP_TIME,
             ),
             updated.normalTileOrder,
         )
@@ -472,5 +472,160 @@ class CockpitEngineTest {
     fun `tap to focus disabled returns null for swappable tiles`() {
         val disabled = CockpitSettings(tapToFocusEnabled = false)
         assertNull(CockpitEngine.resolveTapOnNormalSlot(disabled, NormalPrimaryMetric.POWER, slotIndex = 1))
+    }
+
+    @Test
+    fun `power smoothing updates normal dial, workout dial, and swappable power tile label`() {
+        val telemetry = baseTelemetry().copy(
+            power1sWatts = 245,
+            isPower1sAvailable = true,
+            power5sWatts = 215,
+            isPower5sAvailable = true,
+            power10sWatts = 205,
+            isPower10sAvailable = true,
+            power30sWatts = 195,
+            isPower30sAvailable = true,
+        )
+        val settings5s = CockpitSettings(powerSmoothing = PowerSmoothing.S5)
+        val normalSnap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = settings5s,
+            rampTracker = RampTracker(),
+        )
+        assertEquals("5S POWER", normalSnap.dialLabel)
+        assertEquals("215", normalSnap.dialValueText)
+
+        // Swapping HR to dial puts PWR 5S into HR's slot
+        val swappedSnap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = settings5s,
+            rampTracker = RampTracker(),
+            activeNormalPrimary = NormalPrimaryMetric.HEART_RATE,
+        )
+        assertEquals("PWR 5S", swappedSnap.tiles[2].title)
+        assertEquals("215", swappedSnap.tiles[2].valueText)
+
+        // Workout dial also uses configured power smoothing
+        val workoutSnap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(
+                workoutState = WorkoutPlayState.ACTIVE,
+                currentStepZeroBased = 1,
+                stepCount = 6,
+                powerTarget = TypedTargetInput(targetValue = 215.0, minValue = 205.0, maxValue = 225.0),
+            ),
+            settings = CockpitSettings(powerSmoothing = PowerSmoothing.S1),
+            rampTracker = RampTracker(),
+        )
+        assertEquals("1S POWER", workoutSnap.dialLabel)
+        assertEquals("245", workoutSnap.dialValueText)
+    }
+
+    @Test
+    fun `custom normal preset without lap fields renders distance, ride time, grade, and wkg`() {
+        val telemetry = baseTelemetry().copy(
+            avgPowerWatts = 192,
+            isAvgPowerAvailable = true,
+            distanceMeters = 42_600.0,
+            rideTimeMs = 4_875_000L, // 1:21:15
+            gradePercent = 7.2,
+            powerToWeightWkg = 3.15,
+            elevationGainMeters = 850.0,
+            vamMetersPerHour = 920.0,
+        )
+
+        val freeRideSettings = CockpitSettings.withPreset(CockpitSettings(), CockpitPreset.FREE_RIDE)
+        val freeSnap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = freeRideSettings,
+            rampTracker = RampTracker(),
+        )
+        assertEquals(
+            listOf("AVG PWR", "CAD 3S", "HR", "DIST", "SPEED", "TIME"),
+            freeSnap.tiles.map { it.title },
+        )
+        assertEquals("192", freeSnap.tiles[0].valueText)
+        assertEquals("42.6", freeSnap.tiles[3].valueText)
+        assertEquals("1:21", freeSnap.tiles[5].valueText)
+        assertEquals("15", freeSnap.tiles[5].valueSuffixText)
+
+        val climbSettings = CockpitSettings.withPreset(CockpitSettings(), CockpitPreset.CLIMBING)
+        val climbSnap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(workoutState = WorkoutPlayState.NONE),
+            settings = climbSettings,
+            rampTracker = RampTracker(),
+        )
+        assertEquals(
+            listOf("W/KG", "GRADE", "HR", "VAM", "ASCENT", "CAD 3S"),
+            climbSnap.tiles.map { it.title },
+        )
+        assertEquals("3.15", climbSnap.tiles[0].valueText)
+        assertEquals("7.2%", climbSnap.tiles[1].valueText)
+        assertNotNull(climbSnap.tiles[1].bgColor) // >= 6% colored grade
+        assertEquals("920", climbSnap.tiles[3].valueText)
+        assertEquals("850", climbSnap.tiles[4].valueText)
+    }
+
+    @Test
+    fun `custom workout tile order renders chosen workout and telemetry metrics`() {
+        val customWorkoutTiles = listOf(
+            TileMetric.WORKOUT_STEP_AVG,
+            TileMetric.POWER_30S,
+            TileMetric.HEART_RATE,
+            TileMetric.WORKOUT_REMAINING,
+            TileMetric.TSS,
+            TileMetric.CLOCK_TIME,
+        )
+        val telemetry = baseTelemetry().copy(
+            power30sWatts = 222,
+            isPower30sAvailable = true,
+            tss = 54.4,
+            clockTimeText = "10:15",
+        )
+        val snap = CockpitEngine.buildSnapshot(
+            telemetry = telemetry,
+            workout = RawWorkoutInput(
+                workoutState = WorkoutPlayState.ACTIVE,
+                currentStepZeroBased = 2,
+                stepCount = 10,
+                workoutRemainingMs = 1_800_000L,
+                powerTarget = TypedTargetInput(targetValue = 225.0, minValue = 215.0, maxValue = 235.0),
+            ),
+            settings = CockpitSettings(workoutTileOrder = customWorkoutTiles),
+            rampTracker = RampTracker(),
+            stepAvgPowerWatts = 224,
+        )
+        assertEquals(
+            listOf("STEP AVG", "PWR 30S", "HR", "WKT REM", "TSS", "CLOCK"),
+            snap.tiles.map { it.title },
+        )
+        assertEquals("224", snap.tiles[0].valueText)
+        assertEquals("222", snap.tiles[1].valueText)
+        assertEquals("54", snap.tiles[4].valueText)
+        assertEquals("10:15", snap.tiles[5].valueText)
+    }
+
+    @Test
+    fun `normal home slot resolver filters out workout-only metrics and duplicates`() {
+        val resolved = CockpitSettings.resolveNormalHomeSlots(
+            defaultPrimary = NormalPrimaryMetric.POWER,
+            configuredOrder = listOf(
+                TileMetric.WORKOUT_STEP_AVG,
+                TileMetric.POWER,
+                TileMetric.DISTANCE,
+                TileMetric.DISTANCE,
+                TileMetric.GRADE,
+            ),
+        )
+        assertEquals(6, resolved.size)
+        assertTrue(resolved.none { it.workoutOnly })
+        assertTrue(TileMetric.POWER !in resolved)
+        assertEquals(TileMetric.DISTANCE, resolved[0])
+        assertEquals(TileMetric.GRADE, resolved[1])
+        assertEquals(6, resolved.toSet().size)
     }
 }
