@@ -16,22 +16,29 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.karoocockpit.R
-import com.karoocockpit.domain.NormalTileMetric
+import com.karoocockpit.domain.PowerSmoothing
+import com.karoocockpit.domain.ShortSmoothing
+import com.karoocockpit.domain.TileMetric
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * 3x2 tap-hold-drag-release tile reorder grid matching Karoo's native field editor UX.
+ * 3x2 tap-to-edit + long-press-drag-to-reorder tile grid matching Karoo's native field editor UX.
  */
 class NormalTileReorderGrid(
     context: Context,
-    private val onOrderChanged: (List<NormalTileMetric>) -> Unit,
+    private val onOrderChanged: (List<TileMetric>) -> Unit,
+    private val onSlotTapped: (Int) -> Unit = {},
 ) : FrameLayout(context) {
 
     private val handler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
-    private var tiles: List<NormalTileMetric> = emptyList()
+    private var tiles: List<TileMetric> = emptyList()
+    private var powerSmoothing: PowerSmoothing = PowerSmoothing.S3
+    private var cadenceSmoothing: ShortSmoothing = ShortSmoothing.S3
+    private var speedSmoothing: ShortSmoothing = ShortSmoothing.S0
+    private var showSwappableBadges: Boolean = true
     private val slotViews = ArrayList<LinearLayout>(6)
     private var ghostView: LinearLayout? = null
 
@@ -58,9 +65,19 @@ class NormalTileReorderGrid(
         )
     }
 
-    fun setTiles(newTiles: List<NormalTileMetric>) {
+    fun setTiles(
+        newTiles: List<TileMetric>,
+        smoothing: PowerSmoothing = PowerSmoothing.S3,
+        cadSmoothing: ShortSmoothing = ShortSmoothing.S3,
+        spdSmoothing: ShortSmoothing = ShortSmoothing.S0,
+        showSwappable: Boolean = true,
+    ) {
         if (draggingIndex >= 0) return
         tiles = newTiles.take(6)
+        powerSmoothing = smoothing
+        cadenceSmoothing = cadSmoothing
+        speedSmoothing = spdSmoothing
+        showSwappableBadges = showSwappable
         rebuildSlots()
     }
 
@@ -100,7 +117,7 @@ class NormalTileReorderGrid(
     }
 
     private fun createTileView(
-        metric: NormalTileMetric?,
+        metric: TileMetric?,
         isDragged: Boolean,
         isDropTarget: Boolean,
     ): LinearLayout {
@@ -122,20 +139,21 @@ class NormalTileReorderGrid(
         })
 
         container.addView(TextView(context).apply {
-            text = tileShortLabel(metric)
+            text = metric.dynamicShortLabel(powerSmoothing, cadenceSmoothing, speedSmoothing)
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            maxLines = 1
             setPadding(0, dp(2), 0, dp(2))
         })
 
-        val isSwappable = metric.primaryEquivalent != null
+        val isSwappable = showSwappableBadges && metric.primaryEquivalent != null
         container.addView(TextView(context).apply {
             text = context.getString(
-                if (isSwappable) R.string.tile_badge_swappable else R.string.tile_badge_fixed,
+                if (isSwappable) R.string.tile_badge_swappable else R.string.tile_badge_change,
             )
-            setTextColor(if (isSwappable) Color.parseColor("#38BDF8") else Color.parseColor("#6B7280"))
+            setTextColor(if (isSwappable) Color.parseColor("#38BDF8") else Color.parseColor("#94A3B8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -223,6 +241,10 @@ class NormalTileReorderGrid(
                     } else {
                         rebuildSlots()
                     }
+                } else if (pressedIndex in tiles.indices) {
+                    val tapped = pressedIndex
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onSlotTapped(tapped)
                 }
                 pressedIndex = -1
                 return true
@@ -299,15 +321,5 @@ class NormalTileReorderGrid(
 
     companion object {
         private const val LONG_PRESS_MS = 220L
-
-        fun tileShortLabel(metric: NormalTileMetric): String = when (metric) {
-            NormalTileMetric.POWER_3S -> "PWR 3S"
-            NormalTileMetric.HEART_RATE -> "HR"
-            NormalTileMetric.CADENCE -> "CADENCE"
-            NormalTileMetric.SPEED -> "SPEED"
-            NormalTileMetric.LAP_AVG_POWER -> "LAP AVG"
-            NormalTileMetric.LAP_NP -> "LAP NP"
-            NormalTileMetric.LAP_TIME -> "LAP TIME"
-        }
     }
 }

@@ -1,18 +1,18 @@
 {
   "label": "Karoo Cockpit",
   "packageName": "com.karoocockpit",
-  "iconUrl": "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/cockpit-icon.png",
-  "latestApkUrl": "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/KarooCockpit-v1.2.1-release.apk",
-  "latestVersion": "1.2.1",
-  "latestVersionCode": 4,
+  "iconUrl": "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/cockpit-icon.png",
+  "latestApkUrl": "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/KarooCockpit-v1.3.0-release.apk",
+  "latestVersion": "1.3.0",
+  "latestVersionCode": 5,
   "developer": "apopovsky",
-  "description": "Fullscreen graphical cockpit for Hammerhead Karoo 3 built for free rides and native structured workouts.\n\n• Free Ride Mode: Large semicircular dial supporting 3s Power, Heart Rate, 3s Cadence, or Speed with dedicated zone/speed scales, paired with 6 customizable tiles (LAP AVG, CAD 3S, HR, LAP NP, SPEED, LAP TIME). Tap any swappable tile on-ride to promote it to the primary dial while preserving every metric's home slot.\n• Native Workout Mode: Automatically activates when any Karoo workout starts (TrainerRoad, Intervals.icu, TrainingPeaks, or device library). Displays step counter, set repeat badge, interval countdown, progress bar, and a 5-segment target dial locked to the workout target metric.\n• Automatic Power / HR Target Switching: Adapts the dial and supporting tiles automatically for power-based or heart-rate-based intervals, with ramp tracking, difficulty scaling, recovery zero-watt guard, and sensor-loss handling.\n• Configurable Layout, Tolerances & Themes: Choose default Free Ride primary metric, drag-and-drop reorder the 6 tiles, toggle tap-to-focus, customize power/HR/cadence tolerances, and select Auto/Light/Dark themes directly on the Karoo.",
-  "releaseNotes": "v1.2.1 — Internationalization (English & Spanish):\n• Settings UI is now fully localized in English (default) and Spanish, automatically following your Karoo OS system language.",
+  "description": "Fullscreen graphical cockpit for Hammerhead Karoo 3 built for free rides and native structured workouts.\n\n• Free Ride Mode: Large semicircular dial supporting Power (0s–1hr smoothing), Heart Rate, Cadence (0s–10s), or Speed (0s–10s) with dedicated zone/speed scales, paired with 6 customizable tiles chosen from 35+ metrics. Tap any swappable tile on-ride to promote it to the primary dial while preserving every metric's home slot.\n• Quick Presets & Custom Tile Grids: Pick curated Free Ride presets (Classic/Laps, Free Ride, Climbing, Indoor/Trainer, No Power Meter) or customize and drag-and-drop reorder the 6 tiles independently for Free Ride and Workout modes.\n• Native Workout Mode: Automatically activates when any Karoo workout starts (TrainerRoad, Intervals.icu, TrainingPeaks, or device library). Displays step counter, set repeat badge, interval countdown, progress bar, and a 5-segment target dial with dedicated Workout power smoothing (0s–30s).\n• Automatic Power / HR Target Switching: Adapts the dial and supporting tiles automatically for power-based or heart-rate-based intervals, with ramp tracking, difficulty scaling, recovery zero-watt guard, and sensor-loss handling.\n• Localized On-Device Settings & Live Preview: Configure everything directly on the Karoo in English or Spanish, with Auto/Light/Dark themes and an interactive preview.",
+  "releaseNotes": "v1.3.0 — Full Tile Customization, Quick Presets & Karoo-Style Smoothing Sliders:\n• Customizable 6-tile grids for both Free Ride and Workout modes with 35+ telemetry metrics (Power, W/kg, %FTP, IF, TSS, kJ, HR, %Max HR, Cadence, Speed, Distance, Dist Remaining, Ride/Elapsed/Clock Time, Grade, Ascent, Altitude, VAM, Lap metrics, Battery, Temperature).\n• Quick Presets for Free Ride: Classic / Laps, Free Ride, Climbing, Indoor / Trainer, and No Power Meter.\n• Karoo-style discrete smoothing sliders: contextual smoothing under Default Primary Metric and inside the Tile Picker for Power (0s, 3s, 5s, 10s, 30s, 20m, 1hr), Cadence (0s, 3s, 5s, 10s), and Speed (0s, 3s, 5s, 10s).\n• Independent Workout power smoothing (0s–30s) in Extension Settings so Free Ride and Workout dials stay tailored to each mode.\n• On-demand Karoo stream subscriptions and full English / Spanish localization.",
   "screenshotUrls": [
-    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/screenshot-workout-dark.png",
-    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/screenshot-workout-light.png",
-    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/screenshot-normal-dark.png",
-    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.2.1/screenshot-hr-workout.png"
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/screenshot-workout-dark.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/screenshot-workout-light.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/screenshot-normal-dark.png",
+    "https://github.com/apopovsky/KarooCockpit/releases/download/v1.3.0/screenshot-hr-workout.png"
   ],
   "tags": [
     "performance",

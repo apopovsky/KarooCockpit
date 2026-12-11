@@ -1303,6 +1303,88 @@ object CockpitRenderer {
                 )
             }
 
+            TileIcon.ROUTE -> {
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = max(1.5f, s * 0.11f)
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    this.color = color
+                }
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    this.color = color
+                }
+                val dotR = max(1.6f, s * 0.12f)
+                canvas.drawCircle(l + s * 0.22f, t + s * 0.24f, dotR, fillPaint)
+                canvas.drawCircle(l + s * 0.78f, t + s * 0.76f, dotR, fillPaint)
+                val path = Path().apply {
+                    moveTo(l + s * 0.32f, t + s * 0.24f)
+                    lineTo(l + s * 0.68f, t + s * 0.24f)
+                    cubicTo(l + s * 0.84f, t + s * 0.24f, l + s * 0.84f, t + s * 0.50f, l + s * 0.60f, t + s * 0.50f)
+                    lineTo(l + s * 0.36f, t + s * 0.50f)
+                    cubicTo(l + s * 0.16f, t + s * 0.50f, l + s * 0.16f, t + s * 0.76f, l + s * 0.42f, t + s * 0.76f)
+                    lineTo(l + s * 0.68f, t + s * 0.76f)
+                }
+                canvas.drawPath(path, strokePaint)
+            }
+
+            TileIcon.MOUNTAIN -> {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    this.color = color
+                }
+                val path = Path().apply {
+                    moveTo(l + s * 0.08f, t + s * 0.84f)
+                    lineTo(l + s * 0.42f, t + s * 0.20f)
+                    lineTo(l + s * 0.60f, t + s * 0.54f)
+                    lineTo(l + s * 0.72f, t + s * 0.36f)
+                    lineTo(l + s * 0.94f, t + s * 0.84f)
+                    close()
+                }
+                canvas.drawPath(path, paint)
+            }
+
+            TileIcon.BATTERY -> {
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = max(1.4f, s * 0.10f)
+                    this.color = color
+                }
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    this.color = color
+                }
+                val body = RectF(l + s * 0.10f, t + s * 0.28f, l + s * 0.82f, t + s * 0.74f)
+                canvas.drawRoundRect(body, s * 0.08f, s * 0.08f, strokePaint)
+                canvas.drawRoundRect(
+                    RectF(l + s * 0.84f, t + s * 0.41f, l + s * 0.93f, t + s * 0.61f),
+                    s * 0.04f,
+                    s * 0.04f,
+                    fillPaint,
+                )
+                canvas.drawRect(l + s * 0.19f, t + s * 0.37f, l + s * 0.64f, t + s * 0.65f, fillPaint)
+            }
+
+            TileIcon.THERMO -> {
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = max(1.4f, s * 0.10f)
+                    strokeCap = Paint.Cap.ROUND
+                    this.color = color
+                }
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    this.color = color
+                }
+                val bulbR = s * 0.20f
+                val bulbCy = t + s * 0.72f
+                canvas.drawCircle(cx, bulbCy, bulbR, fillPaint)
+                canvas.drawLine(cx, bulbCy - bulbR * 0.6f, cx, t + s * 0.14f, strokePaint)
+                canvas.drawLine(cx + s * 0.16f, t + s * 0.26f, cx + s * 0.28f, t + s * 0.26f, strokePaint)
+                canvas.drawLine(cx + s * 0.16f, t + s * 0.42f, cx + s * 0.28f, t + s * 0.42f, strokePaint)
+            }
+
             TileIcon.NONE -> Unit
         }
     }

@@ -112,4 +112,31 @@ object MetricZoneResolver {
             else -> ZONE_6_RED
         }
     }
+
+    /**
+     * Climbing gradient color coding (matching Karoo OS climb grade bands):
+     * - < 3.0%: neutral
+     * - 3.0..5.9%: Green
+     * - 6.0..8.9%: Yellow
+     * - 9.0..11.9%: Orange-Red
+     * - >= 12.0%: Red
+     */
+    fun resolveGradeStyle(gradePercent: Double?): ZoneVisualStyle? {
+        if (gradePercent == null || !gradePercent.isFinite() || gradePercent < 3.0) return null
+        return when {
+            gradePercent < 6.0 -> ZONE_2_GREEN
+            gradePercent < 9.0 -> ZONE_3_YELLOW
+            gradePercent < 12.0 -> ZONE_5_ORANGE_RED
+            else -> ZONE_6_RED
+        }
+    }
+
+    fun resolveBatteryStyle(batteryPercent: Int?): ZoneVisualStyle? {
+        if (batteryPercent == null) return null
+        return when {
+            batteryPercent <= 10 -> ZONE_6_RED
+            batteryPercent <= 20 -> ZONE_3_YELLOW
+            else -> null
+        }
+    }
 }

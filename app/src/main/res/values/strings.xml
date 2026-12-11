@@ -20,25 +20,112 @@
     <string name="scenario_ramp_workout">Ramp Warmup</string>
     <string name="scenario_until_lap">Until LAP</string>
 
-    <!-- Normal mode dial & tiles card -->
-    <string name="section_normal_mode">FREE RIDE — DIAL &amp; TILES</string>
+    <!-- Dial, presets & tiles card -->
+    <string name="section_normal_mode">DIAL, PRESETS &amp; TILES</string>
+    <string name="smoothing_label">SMOOTHING</string>
+    <string name="smoothing_desc_instant">Instant (no smoothing)</string>
+    <string name="smoothing_desc_rolling">%1$s rolling average</string>
+    <string name="workout_power_smoothing_title">Workout power smoothing</string>
+    <string name="workout_power_smoothing_subtitle">Rolling average used by the power dial during structured workouts</string>
+
+    <string name="preset_title">Quick preset (Free Ride)</string>
+    <string name="preset_subtitle">Applies dial + 6 curated tiles for your ride style</string>
+    <string name="preset_custom">Custom</string>
+    <string name="preset_custom_desc">Custom layout — use ◀ ▶ to apply a preset</string>
+
+    <string name="preset_classic_name">Classic / Laps</string>
+    <string name="preset_classic_desc">Power + lap metrics (original default layout)</string>
+    <string name="preset_free_ride_name">Free Ride</string>
+    <string name="preset_free_ride_desc">No lap fields: avg power, distance, and ride time</string>
+    <string name="preset_climbing_name">Climbing</string>
+    <string name="preset_climbing_desc" formatted="false">W/kg, grade %, VAM, and elevation gain</string>
+    <string name="preset_indoor_name">Indoor / Trainer</string>
+    <string name="preset_indoor_desc">No GPS: W/kg, cadence, HR, NP, TSS, and ride time</string>
+    <string name="preset_hr_endurance_name">No Power Meter</string>
+    <string name="preset_hr_endurance_desc">Heart rate dial with cadence, grade, distance, and speed</string>
+
     <string name="normal_primary_title">Default primary metric</string>
     <string name="normal_primary_subtitle">Applies to free rides only; workouts always follow the step target</string>
-    <string name="primary_power_3s">3s Power (W)</string>
+    <string name="primary_power_instant">Power (W)</string>
+    <string name="primary_power_smoothed">Power %1$s (W)</string>
     <string name="primary_heart_rate">Heart Rate (bpm)</string>
-    <string name="primary_cadence_3s">3s Cadence (rpm)</string>
-    <string name="primary_speed">Speed (km/h)</string>
+    <string name="primary_cadence_instant">Cadence (rpm)</string>
+    <string name="primary_cadence_smoothed">Cadence %1$s (rpm)</string>
+    <string name="primary_speed_instant">Speed (km/h)</string>
+    <string name="primary_speed_smoothed">Speed %1$s (km/h)</string>
 
     <string name="tap_to_focus_title">On-ride tap-to-focus</string>
     <string name="tap_to_focus_subtitle">Tap Speed, Cadence, HR, or Power to promote it to the dial (keeping its slot)</string>
     <string name="tap_to_focus_enabled">Enabled (Tap)</string>
     <string name="tap_to_focus_disabled">Disabled</string>
 
-    <string name="tile_order_title">6-tile layout order</string>
-    <string name="tile_order_subtitle">Press and hold a tile, drag it to another slot, and release</string>
+    <string name="tile_customize_title">Customize the 6 tiles</string>
+    <string name="tab_free_ride">Free Ride</string>
+    <string name="tab_workout">Workout</string>
+    <string name="tile_grid_hint">Tap a tile to change its field · Press and hold to drag and reorder</string>
     <string name="tile_badge_swappable">● Tap</string>
-    <string name="tile_badge_fixed">Fixed</string>
-    <string name="btn_reset_order">Reset default order</string>
+    <string name="tile_badge_change">Change</string>
+    <string name="btn_reset_normal">Reset Free Ride defaults</string>
+    <string name="btn_reset_workout">Reset Workout defaults</string>
+
+    <!-- Metric picker dialog -->
+    <string name="picker_title">Choose field · Slot %1$d (%2$s)</string>
+    <string name="picker_badge_current">✓ Current</string>
+    <string name="picker_badge_swap_slot">⇄ Slot %1$d</string>
+    <string name="picker_select_btn">Select</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- Categories -->
+    <string name="cat_power">Power</string>
+    <string name="cat_hr_cadence">Heart Rate &amp; Cadence</string>
+    <string name="cat_speed_distance">Speed &amp; Distance</string>
+    <string name="cat_time">Time</string>
+    <string name="cat_climbing">Climbing &amp; Terrain</string>
+    <string name="cat_lap">Lap</string>
+    <string name="cat_workout">Workout</string>
+    <string name="cat_device">Device &amp; Environment</string>
+
+    <!-- Metrics -->
+    <string name="metric_power">Power</string>
+    <string name="metric_power_1s">Instant Power (0s)</string>
+    <string name="metric_power_3s">3s Power</string>
+    <string name="metric_power_5s">5s Power</string>
+    <string name="metric_power_10s">10s Power</string>
+    <string name="metric_power_30s">30s Power</string>
+    <string name="metric_power_20m">20m Power</string>
+    <string name="metric_power_1hr">1hr Power</string>
+    <string name="metric_avg_power">Average Power (ride)</string>
+    <string name="metric_np">Normalized Power (ride)</string>
+    <string name="metric_w_per_kg">Watts per kg (W/kg)</string>
+    <string name="metric_percent_ftp" formatted="false">Percent of FTP (%FTP)</string>
+    <string name="metric_if">Intensity Factor (IF)</string>
+    <string name="metric_tss">Training Stress Score (TSS)</string>
+    <string name="metric_energy_kj">Total Work (kJ)</string>
+    <string name="metric_heart_rate">Heart Rate</string>
+    <string name="metric_avg_hr">Average HR (ride)</string>
+    <string name="metric_percent_max_hr">Percent Max HR</string>
+    <string name="metric_cadence">Cadence</string>
+    <string name="metric_avg_cadence">Average Cadence (ride)</string>
+    <string name="metric_speed">Speed</string>
+    <string name="metric_avg_speed">Average Speed (ride)</string>
+    <string name="metric_distance">Ride Distance</string>
+    <string name="metric_dist_remaining">Distance Remaining (route)</string>
+    <string name="metric_ride_time">Moving Time</string>
+    <string name="metric_elapsed_time">Total Elapsed Time</string>
+    <string name="metric_clock_time">Time of Day</string>
+    <string name="metric_grade" formatted="false">Grade (%)</string>
+    <string name="metric_elevation_gain">Elevation Gain</string>
+    <string name="metric_altitude">Elevation / Altitude</string>
+    <string name="metric_vam">Vertical Speed (VAM)</string>
+    <string name="metric_lap_avg_power">Lap Average Power</string>
+    <string name="metric_lap_np">Lap Normalized Power</string>
+    <string name="metric_lap_time">Lap Time</string>
+    <string name="metric_lap_avg_hr">Lap Average HR</string>
+    <string name="metric_lap_distance">Lap Distance</string>
+    <string name="metric_workout_step_avg">Step Average (Power/HR)</string>
+    <string name="metric_workout_remaining">Workout Time Remaining</string>
+    <string name="metric_battery" formatted="false">Karoo Battery (%)</string>
+    <string name="metric_temperature">Temperature</string>
 
     <!-- Extension settings card -->
     <string name="section_extension_settings">EXTENSION SETTINGS</string>
